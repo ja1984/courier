@@ -127,6 +127,7 @@ private struct JSONLineRow: View {
             Text(content)
                 .font(.system(size: 12, design: .monospaced))
                 .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.vertical, 1.5)
@@ -136,6 +137,8 @@ private struct JSONLineRow: View {
         .onTapGesture { if isToggleable { onToggle() } }
         .onHover { isHovering = $0 }
         .contextMenu {
+            Button("Copy", action: copySelection)
+            Divider()
             if line.kind != .close {
                 Button(line.node.isContainer ? "Copy \(line.node.kind == .object ? "Object" : "Array")" : "Copy Value", action: copy)
             }
@@ -149,6 +152,14 @@ private struct JSONLineRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isToggleable ? .isButton : [])
         .accessibilityValue(isToggleable ? (isCollapsed ? "collapsed" : "expanded") : "")
+    }
+
+    /// SwiftUI doesn't expose a `Text`'s selection, so send the standard copy action to whatever
+    /// holds it. If nothing was copied (no selection), copy this line's value instead.
+    private func copySelection() {
+        let before = NSPasteboard.general.changeCount
+        NSApp.sendAction(#selector(NSText.copy(_:)), to: nil, from: nil)
+        if NSPasteboard.general.changeCount == before, line.kind != .close { copy() }
     }
 
     private var background: Color {
