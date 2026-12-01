@@ -1,6 +1,7 @@
 import AppKit
 import CourierCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 private enum ResponseSection: String, CaseIterable, Identifiable {
     case body, headers, cookies
@@ -44,6 +45,7 @@ struct ResponsePanel: View {
     /// Last mode picked; falls back to the best available one when a response doesn't support it.
     @State private var preferredMode: BodyViewMode = .preview
     @State private var treeCommand = JSONTreeView.Command()
+    @State private var saveError: String?
 
     // Search
     @State private var isSearching = false
@@ -136,6 +138,11 @@ struct ResponsePanel: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(Theme.content)
+        .alert("Couldn't save the response", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
+            Button("OK") {}
+        } message: {
+            Text(saveError ?? "")
+        }
         .onChange(of: query) {
             matchIndex = 0
             htmlFound = nil
@@ -270,6 +277,15 @@ struct ResponsePanel: View {
                 .tooltip("Copy response body")
                 .accessibilityLabel("Copy response body")
                 .disabled(response.text == nil)
+                Button {
+                    save(response)
+                } label: {
+                    Image(systemName: "square.and.arrow.down")
+                }
+                .buttonStyle(.borderless)
+                .tooltip("Save response body to a file")
+                .accessibilityLabel("Save response body")
+                .disabled(response.text == nil)
             } else {
                 Spacer()
             }
@@ -384,6 +400,34 @@ struct ResponsePanel: View {
     private func displayText(for response: HTTPResponse) -> String? {
         if mode(for: response) != .raw, let pretty = response.prettyText { return pretty }
         return response.text
+    }
+
+    /// Saves the body as shown (formatted unless Raw is selected), like the copy button.
+    private func save(_ response: HTTPResponse) {
+        guard let text = displayText(for: response) else { return }
+        let panel = NSSavePanel()
+        panel.title = "Save Response"
+        panel.canCreateDirectories = true
+        panel.isExtensionHidden = false
+        panel.nameFieldStringValue = response.format.suggestedFileName(for: response.finalURL)
+        if let type = UTType(filenameExtension: response.format.fileExtension) {
+            panel.allowedContentTypes = [type]
+            panel.allowsOtherFileTypes = true
+        }
+
+        let write: (NSApplication.ModalResponse) -> Void = { result in
+            guard result == .OK, let url = panel.url else { return }
+            do {
+                try Data(text.utf8).write(to: url, options: .atomic)
+            } catch {
+                saveError = error.localizedDescription
+            }
+        }
+        if let window = NSApp.keyWindow ?? NSApp.mainWindow {
+            panel.beginSheetModal(for: window, completionHandler: write)
+        } else {
+            write(panel.runModal())
+        }
     }
 }
 

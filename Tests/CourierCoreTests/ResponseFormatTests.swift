@@ -97,4 +97,20 @@ import Testing
         #expect(tokens.map(\.kind) == [.tag, .attribute, .string, .tag])
         #expect(tokens[2].range == NSRange(location: 5, length: 5))
     }
+
+    @Test(arguments: [
+        ("https://api.example.com/users/42", ResponseFormat.json, "42.json"),
+        ("https://api.example.com/users.json?page=2", .json, "users.json"),
+        ("https://api.example.com/", .json, "response.json"),
+        ("https://api.example.com", .xml, "response.xml"),
+        ("https://example.com/index.html", .html, "index.html"),
+        ("https://example.com/a:b", .text, "a-b.txt"),
+    ])
+    func suggestsFileName(url: String, format: ResponseFormat, expected: String) {
+        #expect(format.suggestedFileName(for: URL(string: url)) == expected)
+    }
+
+    @Test func suggestsFallbackFileNameWithoutURL() {
+        #expect(ResponseFormat.json.suggestedFileName(for: nil) == "response.json")
+    }
 }
