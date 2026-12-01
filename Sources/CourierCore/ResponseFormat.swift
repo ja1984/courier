@@ -18,6 +18,28 @@ public enum ResponseFormat: String, Sendable {
         self == .json || self == .xml || self == .html
     }
 
+    /// File extension for a saved body.
+    public var fileExtension: String {
+        switch self {
+        case .json: "json"
+        case .xml: "xml"
+        case .html: "html"
+        case .text: "txt"
+        case .binary: "bin"
+        }
+    }
+
+    /// Name to suggest when saving a body: the URL's last path segment (without its extension),
+    /// or "response" when the URL has none, plus this format's extension.
+    public func suggestedFileName(for url: URL?) -> String {
+        let segment = url.map { $0.deletingPathExtension().lastPathComponent } ?? ""
+        let cleaned = segment
+            .replacingOccurrences(of: ":", with: "-")
+            .trimmingCharacters(in: .whitespaces.union(CharacterSet(charactersIn: ".")))
+        let base = cleaned.isEmpty || cleaned == "/" ? "response" : cleaned
+        return "\(base).\(fileExtension)"
+    }
+
     /// Picks the format from the Content-Type header, falling back to sniffing the body.
     public static func detect(contentType: String?, text: String?) -> ResponseFormat {
         guard let text else { return .binary }
