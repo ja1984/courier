@@ -68,6 +68,9 @@ Courier is a small SwiftUI app for the 90% of API work that doesn't need an acco
 - The **History menu** in the menu bar lists your recent requests. Query strings are left out of the menu, since they often carry tokens.
 - Tabs, collections, history and cookies are **encrypted on disk**, with the key kept in your Keychain.
 
+**Updates**
+- A banner tells you when a **new version** is on GitHub, with links to download it or read what's new, or to skip that version. Courier checks once a day; use **Courier › Check for Updates…** to check now, or turn automatic checks off in Settings. The check sends nothing about you or your requests.
+
 ## Download
 
 Get the latest **Courier-x.y.z.dmg** from [Releases](https://github.com/ja1984/courier/releases/latest), open it and drag **Courier** to Applications. A `.zip` of the app and `SHA256SUMS.txt` are attached too. It's signed with a Developer ID and notarized by Apple, so it opens like any other app. It runs on Apple silicon and Intel Macs with macOS 26 or later.

@@ -145,6 +145,9 @@ final class AppStore {
         didSet { UserDefaults.standard.set(historyGrouping.rawValue, forKey: Self.groupingKey) }
     }
 
+    /// Newer releases on GitHub (the banner, Check for Updates…).
+    let updates = UpdateChecker()
+
     /// Internal (not private) so CollectionFiles.swift can save imports.
     @ObservationIgnored let persistence: Persistence
     static let historyLimit = 500
@@ -430,6 +433,20 @@ final class AppStore {
             return
         }
         importCurl(text)
+    }
+
+    /// Check for Updates… in the app menu. A newer version shows in the banner; otherwise say why not.
+    func checkForUpdates() {
+        Task {
+            switch await updates.checkNow() {
+            case .available:
+                break
+            case .upToDate(let version):
+                alert = AppAlert(title: "You're up to date", message: "Courier \(version) is the latest version.")
+            case .failed(let reason):
+                alert = AppAlert(title: "Couldn't check for updates", message: reason)
+            }
+        }
     }
 
     func copyAsCurl(_ spec: RequestSpec) {

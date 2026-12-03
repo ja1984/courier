@@ -64,6 +64,10 @@ struct CourierCommands: Commands {
     }
 
     var body: some Commands {
+        CommandGroup(after: .appInfo) {
+            Button("Check for Updates…") { store.checkForUpdates() }
+                .disabled(store.updates.isChecking)
+        }
         CommandGroup(after: .sidebar) {
             Picker("Appearance", selection: $appearance) {
                 ForEach(AppearanceSetting.allCases) { option in
