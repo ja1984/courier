@@ -5,6 +5,7 @@ enum SettingsKey {
     static let maskSensitiveHeaders = "maskSensitiveHeaders"
     static let appearance = "appearance"
     static let rememberCookies = "rememberCookies"
+    static let checkForUpdates = "checkForUpdates"
 }
 
 enum AppearanceSetting: String, CaseIterable, Identifiable {
@@ -35,6 +36,7 @@ struct SettingsView: View {
     @AppStorage(SettingsKey.maskSensitiveHeaders) private var maskSensitiveHeaders = true
     @AppStorage(SettingsKey.appearance) private var appearance = AppearanceSetting.system
     @AppStorage(SettingsKey.rememberCookies) private var rememberCookies = true
+    @AppStorage(SettingsKey.checkForUpdates) private var checkForUpdates = true
     @State private var isConfirmingClearCookies = false
 
     var body: some View {
@@ -74,6 +76,19 @@ struct SettingsView: View {
                     Spacer()
                     Button("Clear All Cookies…") { isConfirmingClearCookies = true }
                         .disabled(count == 0)
+                }
+            }
+            Section("Updates") {
+                Toggle(isOn: $checkForUpdates) {
+                    Text("Check for updates automatically")
+                    Text("Once a day, Courier asks GitHub for its latest release and shows a banner when there's a newer one. Nothing about you or your requests is sent.")
+                }
+                HStack {
+                    Text(store.updates.currentVersion.map { "Version \($0.description)" } ?? "Unknown version")
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Check Now") { store.checkForUpdates() }
+                        .disabled(store.updates.isChecking)
                 }
             }
         }

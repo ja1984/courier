@@ -23,6 +23,17 @@ struct ContentView: View {
                 .navigationSplitViewColumnWidth(min: 220, ideal: 280, max: 420)
         } detail: {
             VStack(spacing: 0) {
+                if let update = store.updates.available {
+                    UpdateBanner(
+                        update: update,
+                        currentVersion: store.updates.currentVersion,
+                        onDownload: store.updates.download,
+                        onReleaseNotes: store.updates.openReleaseNotes,
+                        onSkip: store.updates.skip,
+                        onDismiss: store.updates.dismiss
+                    )
+                    Divider()
+                }
                 TabBar(store: store)
                 Divider()
                 if let tab = store.selectedTab {
@@ -43,6 +54,8 @@ struct ContentView: View {
         } message: { alert in
             Text(alert.message)
         }
+        // Cancelled when the window closes.
+        .task { await store.updates.runAutomaticChecks() }
         .sheet(item: $store.saveRequestTarget) { target in
             if let tab = store.tabs.first(where: { $0.id == target.tabID }) {
                 SaveRequestSheet(store: store, tab: tab)
