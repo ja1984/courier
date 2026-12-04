@@ -48,7 +48,7 @@ Courier is a small SwiftUI app for the 90% of API work that doesn't need an acco
 - **Paste anywhere.** <kbd>⌘</kbd><kbd>V</kbd> with a cURL command on the clipboard opens it in a new tab.
 - Understands Chrome/Safari **"Copy as cURL"**, including multi-line commands and `$'…'` quoting.
 - Supports `-X`, `-H`, `-d`/`--data-raw`/`--data-binary`, `--data-urlencode`, `--json`, `-u`, `-b`, `-A`, `-e`, `-G`, `-I`, `--url` and `-F`. Options it doesn't use, like `--compressed`, `-k` and `-L`, are ignored.
-- **Copy as cURL** turns any request back into a command.
+- **Copy as cURL** turns any request back into a command. The arrow next to the button, the Request menu and the sidebar's right-click menu also copy it as **JavaScript (fetch)**, **Python (requests)** or **Swift (URLSession)**.
 
 **Responses**
 - **Preview, Pretty and Raw** views:

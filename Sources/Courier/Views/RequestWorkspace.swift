@@ -163,18 +163,25 @@ private struct URLBar: View {
                 .tooltip(isURLEmpty ? "Enter a URL to send" : "Send request (⌘↩)")
             }
 
-            Button {
-                store.copyAsCurl(tab.spec)
-                didCopy = true
+            // Click copies cURL; the arrow offers the other languages.
+            Menu {
+                ForEach(SnippetLanguage.allCases) { language in
+                    Button("Copy as \(language.title)") { copy(as: language) }
+                }
             } label: {
                 Image(systemName: didCopy ? "checkmark" : "terminal")
                     .contentTransition(.symbolEffect(.replace))
                     .frame(width: 20)
+            } primaryAction: {
+                copy(as: .curl)
             }
+            .menuIndicator(.visible)
             .controlSize(.large)
+            .fixedSize()
             .disabled(isURLEmpty)
-            .tooltip(didCopy ? "Copied as cURL ✓" : "Copy as cURL (⇧⌘C)")
-            .accessibilityLabel(didCopy ? "Copied as cURL" : "Copy as cURL")
+            .tooltip(didCopy ? "Copied ✓" : "Copy as cURL (⇧⌘C). Click the arrow for fetch, Python or Swift.")
+            .accessibilityLabel(didCopy ? "Copied" : "Copy as cURL")
+            .accessibilityHint("Open the menu to copy as JavaScript, Python or Swift")
             // Reverts the checkmark; cancelled automatically if the view goes away.
             .task(id: didCopy) {
                 guard didCopy else { return }
@@ -185,5 +192,10 @@ private struct URLBar: View {
         .onAppear {
             if tab.spec.url.isEmpty { isURLFocused = true }
         }
+    }
+
+    private func copy(as language: SnippetLanguage) {
+        store.copy(tab.spec, as: language)
+        didCopy = true
     }
 }

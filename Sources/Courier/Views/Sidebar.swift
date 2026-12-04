@@ -134,6 +134,11 @@ struct HistoryList: View {
                                         store.saveSelectedAs()
                                     }
                                     Button("Copy as cURL") { store.copyAsCurl(entry.spec) }
+                                    Menu("Copy As") {
+                                        ForEach(SnippetLanguage.allCases.filter { $0 != .curl }) { language in
+                                            Button(language.title) { store.copy(entry.spec, as: language) }
+                                        }
+                                    }
                                     Divider()
                                     Button("Delete", role: .destructive) { store.deleteHistory(entry.id) }
                                 }

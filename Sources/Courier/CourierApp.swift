@@ -128,6 +128,14 @@ struct CourierCommands: Commands {
                 if let spec = store.selectedTab?.spec { store.copyAsCurl(spec) }
             }
             .keyboardShortcut("c", modifiers: [.command, .shift])
+            Menu("Copy As") {
+                ForEach(SnippetLanguage.allCases.filter { $0 != .curl }) { language in
+                    Button(language.title) {
+                        if let spec = store.selectedTab?.spec { store.copy(spec, as: language) }
+                    }
+                }
+            }
+            .disabled(store.selectedTab?.spec.url.isEmpty ?? true)
             Divider()
             Button("Next Tab") { store.selectTab(offset: 1) }
                 .keyboardShortcut("]", modifiers: [.command, .shift])

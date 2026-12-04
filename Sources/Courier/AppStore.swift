@@ -450,8 +450,13 @@ final class AppStore {
     }
 
     func copyAsCurl(_ spec: RequestSpec) {
+        copy(spec, as: .curl)
+    }
+
+    /// Copy as cURL / fetch / Python / Swift.
+    func copy(_ spec: RequestSpec, as language: SnippetLanguage) {
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(CurlExporter.command(for: spec), forType: .string)
+        NSPasteboard.general.setString(CodeSnippet.make(language, for: spec), forType: .string)
     }
 
     // MARK: History
