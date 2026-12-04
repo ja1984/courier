@@ -164,7 +164,31 @@ import Testing
         #expect(collection.requests[4].spec.url == "https://shop.test/health")
 
         #expect(result.notes.contains { $0.contains("{{variables}}") })
+        #expect(result.environments.isEmpty)
         #expect(result.notes.contains { $0.contains("File fields") })
+    }
+
+    @Test func importsPostmanCollectionVariablesAsAnEnvironment() throws {
+        let file = #"""
+        {
+          "info": { "name": "Shop API" },
+          "item": [{ "name": "Me", "request": { "method": "GET", "url": "{{baseUrl}}/me" } }],
+          "variable": [
+            { "key": "baseUrl", "value": "https://shop.test" },
+            { "key": "retries", "value": 3 },
+            { "key": "old", "value": "x", "disabled": true },
+            { "key": "", "value": "ignored" },
+            { "key": "empty" }
+          ]
+        }
+        """#
+        let result = try CollectionTransfer.importFile(Data(file.utf8))
+        let environment = try #require(result.environments.first)
+        #expect(environment.name == "Shop API")
+        #expect(environment.variables.map(\.key) == ["baseUrl", "retries", "old", "empty"])
+        #expect(environment.values == ["baseUrl": "https://shop.test", "retries": "3", "empty": ""])
+        #expect(result.notes.contains { $0.contains("“Shop API” environment") })
+        #expect(!result.notes.contains { $0.contains("{{variables}}") })
     }
 
     @Test func postmanFileWithoutRequestsIsEmpty() {

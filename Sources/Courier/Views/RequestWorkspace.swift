@@ -33,6 +33,15 @@ struct RequestWorkspace: View {
         VSplitView {
             VStack(alignment: .leading, spacing: 10) {
                 URLBar(tab: tab, store: store)
+                let undefined = tab.spec.undefinedVariables(in: store.environments.activeValues)
+                if !undefined.isEmpty {
+                    UndefinedVariablesNotice(
+                        names: undefined,
+                        environmentName: store.environments.active?.name,
+                        onManage: { store.isManagingEnvironments = true }
+                    )
+                    .padding(.leading, 14)
+                }
                 TabSwitcher(
                     selection: $section,
                     items: RequestSection.allCases.map { TabSwitcher.Item(value: $0, title: label(for: $0)) }

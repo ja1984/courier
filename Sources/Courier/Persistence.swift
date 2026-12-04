@@ -61,6 +61,8 @@ nonisolated struct Persistence {
     func saveCollections(_ library: CollectionLibrary) { save(library, "collections") }
 
     func loadCookies() -> CookieJar { load(CookieJar.self, "cookies") ?? CookieJar() }
+    func loadEnvironments() -> EnvironmentLibrary { load(EnvironmentLibrary.self, "environments") ?? EnvironmentLibrary() }
+    func saveEnvironments(_ library: EnvironmentLibrary) { save(library, "environments") }
     func saveCookies(_ jar: CookieJar) { save(jar, "cookies") }
 
     private func load<T: Decodable>(_ type: T.Type, _ name: String) -> T? {

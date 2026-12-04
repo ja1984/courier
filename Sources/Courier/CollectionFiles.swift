@@ -60,18 +60,25 @@ extension AppStore {
 
     func importCollections(from urls: [URL]) {
         var imported: [RequestCollection] = []
+        var importedEnvironments: [RequestEnvironment] = []
         var notes: [String] = []
         var failures: [String] = []
         for url in urls {
             do {
                 let result = try CollectionTransfer.importFile(try Data(contentsOf: url))
                 imported += result.collections
+                importedEnvironments += result.environments
                 notes += result.notes
             } catch {
                 failures.append("\(url.lastPathComponent): \(error.localizedDescription)")
             }
         }
 
+        if !importedEnvironments.isEmpty {
+            let ids = importedEnvironments.map { environments.add($0) }
+            // Make the import work right away, unless you've already picked an environment.
+            if environments.activeID == nil { environments.activeID = ids.first }
+        }
         if !imported.isEmpty {
             library.add(imported)
             persistence.saveCollections(library)

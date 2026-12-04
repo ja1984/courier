@@ -26,6 +26,8 @@ public enum CollectionTransfer {
         public var collections: [RequestCollection]
         /// Things that didn't carry over exactly, worth telling the user.
         public var notes: [String]
+        /// Postman collection variables, as an environment named after the collection.
+        public var environments: [RequestEnvironment] = []
 
         public var requestCount: Int { collections.reduce(0) { $0 + $1.requests.count } }
     }
@@ -145,13 +147,30 @@ private struct PostmanImporter {
         let info = root["info"] as? [String: Any]
         let name = (info?["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Imported from Postman"
         importer.walk(root["item"] as? [Any] ?? [], path: [], inheritedAuth: root["auth"] as? [String: Any])
-        if importer.usesVariables {
-            importer.notes.insert("Some requests use {{variables}}. Courier keeps them as text; replace them before sending.")
+        let variables = Self.variables(root["variable"])
+        if !variables.isEmpty {
+            importer.notes.insert("Its collection variables were added as the “\(name)” environment. Choose it in the toolbar to use them.")
+        } else if importer.usesVariables {
+            importer.notes.insert("Some requests use {{variables}}. Add them to an environment (toolbar › Manage Environments…) before sending.")
         }
         return CollectionTransfer.ImportResult(
             collections: [RequestCollection(name: name, requests: importer.requests)],
-            notes: importer.notes.sorted()
+            notes: importer.notes.sorted(),
+            environments: variables.isEmpty ? [] : [RequestEnvironment(name: name, variables: variables)]
         )
+    }
+
+    /// Postman's `variable` list: [{key, value, disabled}]. Values can be any JSON type.
+    private static func variables(_ value: Any?) -> [KeyValue] {
+        (value as? [Any] ?? []).compactMap { entry in
+            guard let entry = entry as? [String: Any], let key = entry["key"] as? String, !key.isEmpty else { return nil }
+            let value: String = switch entry["value"] {
+            case let string as String: string
+            case nil, is NSNull: ""
+            case let other?: "\(other)"
+            }
+            return KeyValue(key, value, isEnabled: entry["disabled"] as? Bool != true)
+        }
     }
 
     private mutating func walk(_ items: [Any], path: [String], inheritedAuth: [String: Any]?) {

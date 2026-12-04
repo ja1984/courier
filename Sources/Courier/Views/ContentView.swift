@@ -44,6 +44,11 @@ struct ContentView: View {
             .background(Theme.content)
             .navigationTitle("Courier")
             .navigationSubtitle(windowSubtitle)
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    EnvironmentMenu(store: store)
+                }
+            }
         }
         .alert(
             store.alert?.title ?? "",
@@ -56,6 +61,9 @@ struct ContentView: View {
         }
         // Cancelled when the window closes.
         .task { await store.updates.runAutomaticChecks() }
+        .sheet(isPresented: $store.isManagingEnvironments) {
+            ManageEnvironmentsSheet(store: store)
+        }
         .sheet(item: $store.saveRequestTarget) { target in
             if let tab = store.tabs.first(where: { $0.id == target.tabID }) {
                 SaveRequestSheet(store: store, tab: tab)

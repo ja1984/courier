@@ -67,19 +67,21 @@ final class RequestTab: Identifiable {
         spec.setURL(newValue)
     }
 
+    /// Sends with `variables` filled in. History keeps the request as written, with its `{{variables}}`.
     /// `onFinish` gets the history entry and the cookies the response set.
-    func send(jar: CookieJar?, onFinish: @escaping (HistoryEntry, [StoredCookie]) -> Void) {
+    func send(variables: [String: String], jar: CookieJar?, onFinish: @escaping (HistoryEntry, [StoredCookie]) -> Void) {
         task?.cancel()
         let token = UUID()
         requestToken = token
         let spec = spec
+        let resolved = spec.resolvingVariables(variables)
         isLoading = true
         errorMessage = nil
 
         task = Task { [weak self] in
             let started = Date()
             do {
-                let response = try await HTTPClient.send(spec, jar: jar)
+                let response = try await HTTPClient.send(resolved, jar: jar)
                 guard let self, self.requestToken == token else { return }
                 self.response = response
                 self.isLoading = false
@@ -137,6 +139,11 @@ final class AppStore {
     var lastCollectionID: UUID?
     /// Shared by the sidebar menu and the History menu bar item.
     var isConfirmingClearHistory = false
+    /// Variables for `{{name}}` in requests, and which set is active.
+    var environments: EnvironmentLibrary {
+        didSet { scheduleEnvironmentsSave() }
+    }
+    var isManagingEnvironments = false
 
     private static let groupingKey = "historyGrouping"
     var historyGrouping: HistoryGrouping = HistoryGrouping(
@@ -160,6 +167,7 @@ final class AppStore {
         var jar = persistence.loadCookies()
         jar.removeExpired()
         cookieJar = jar
+        environments = persistence.loadEnvironments()
         let snapshot = persistence.loadTabs()
         tabs = snapshot?.tabs.map { saved in
             let tab = RequestTab(id: saved.id, spec: saved.spec)
@@ -374,8 +382,17 @@ final class AppStore {
 
     func send(_ tab: RequestTab) {
         guard !tab.spec.url.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        let values = environments.activeValues
+        // An undefined variable in the URL can't be sent; elsewhere it's sent as written (and flagged).
+        let missing = tab.spec.undefinedURLVariables(in: values)
+        guard missing.isEmpty else {
+            tab.cancel()
+            tab.response = nil
+            tab.errorMessage = undefinedVariablesMessage(missing)
+            return
+        }
         let remember = rememberCookies
-        tab.send(jar: remember ? cookieJar : nil) { [weak self] entry, cookies in
+        tab.send(variables: values, jar: remember ? cookieJar : nil) { [weak self] entry, cookies in
             self?.record(entry)
             if remember { self?.storeCookies(cookies) }
         }
@@ -453,10 +470,40 @@ final class AppStore {
         copy(spec, as: .curl)
     }
 
-    /// Copy as cURL / fetch / Python / Swift.
+    /// Copy as cURL / fetch / Python / Swift, with the active environment's variables filled in.
     func copy(_ spec: RequestSpec, as language: SnippetLanguage) {
+        let resolved = spec.resolvingVariables(environments.activeValues)
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(CodeSnippet.make(language, for: spec), forType: .string)
+        NSPasteboard.general.setString(CodeSnippet.make(language, for: resolved), forType: .string)
+    }
+
+    // MARK: Environments
+
+    func undefinedVariablesMessage(_ names: [String]) -> String {
+        let list = names.map { "{{\($0)}}" }.joined(separator: ", ")
+        let verb = names.count == 1 ? "isn't" : "aren't"
+        if let active = environments.active {
+            return "\(list) \(verb) defined in the “\(active.name)” environment. Add it there, or choose another environment in the toolbar."
+        }
+        return "\(list) \(verb) defined, because no environment is selected. Choose one in the toolbar, or create one with Manage Environments…"
+    }
+
+    @ObservationIgnored private var pendingEnvironmentsSave: Task<Void, Never>?
+
+    /// Debounced like tabs, since variables are edited as you type.
+    private func scheduleEnvironmentsSave() {
+        pendingEnvironmentsSave?.cancel()
+        pendingEnvironmentsSave = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            self?.saveEnvironments()
+        }
+    }
+
+    func saveEnvironments() {
+        pendingEnvironmentsSave?.cancel()
+        pendingEnvironmentsSave = nil
+        persistence.saveEnvironments(environments)
     }
 
     // MARK: History

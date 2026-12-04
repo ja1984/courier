@@ -15,6 +15,7 @@ struct CourierApp: App {
                 .onChange(of: appearance, initial: true) { appearance.apply() }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
                     store.saveTabs()
+                    store.saveEnvironments()
                 }
         }
         .defaultSize(width: 1280, height: 820)
