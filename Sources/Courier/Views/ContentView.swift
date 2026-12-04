@@ -121,6 +121,16 @@ struct TabBar: View {
                     .padding(.horizontal, 8)
                     .padding(.vertical, 6)
                 }
+                .scrollPosition($scrollPosition)
+                .onScrollGeometryChange(for: TabScroll.self) { geometry in
+                    TabScroll(
+                        offset: geometry.contentOffset.x,
+                        maxOffset: max(0, geometry.contentSize.width - geometry.containerSize.width)
+                    )
+                } action: { _, scroll in
+                    hoverTracker.scroll = scroll
+                }
+                .onHover { hoverTracker.isOverTabs = $0 }
                 .onChange(of: store.selectedTabID) { _, id in
                     withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(id) }
                 }
@@ -147,11 +157,36 @@ struct TabBar: View {
             store.closeTab(id)
             return nil
         }
+        // A horizontal scroll view only follows sideways swipes and Shift-scroll, so with a mouse
+        // wheel the tabs couldn't be scrolled at all. Over the tabs, vertical scrolling moves them sideways.
+        .onLocalEvent(matching: .scrollWheel) { event in
+            let scroll = hoverTracker.scroll
+            guard hoverTracker.isOverTabs, scroll.maxOffset > 0,
+                  abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX)
+            else { return event }
+            // Wheels report lines, trackpads points.
+            let delta = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 24
+            let target = min(max(scroll.offset - delta, 0), scroll.maxOffset)
+            // Recorded right away so fast wheel ticks build on each other before the view catches up.
+            hoverTracker.scroll.offset = target
+            scrollPosition.scrollTo(x: target)
+            return nil
+        }
     }
 
-    /// The tab under the pointer. A reference type so the event monitor always reads the current value.
+    private struct TabScroll: Equatable {
+        var offset: CGFloat = 0
+        var maxOffset: CGFloat = 0
+    }
+
+    @State private var scrollPosition = ScrollPosition()
+
+    /// The tab under the pointer, and the tab strip's hover and scroll state.
+    /// A reference type so the event monitors always read the current values.
     private final class HoverTracker {
         var tabID: UUID?
+        var isOverTabs = false
+        var scroll = TabScroll()
     }
 
     @State private var hoverTracker = HoverTracker()
