@@ -123,9 +123,13 @@ struct TabBar: View {
                 }
                 .scrollPosition($scrollPosition)
                 .onScrollGeometryChange(for: TabScroll.self) { geometry in
-                    TabScroll(
+                    // The window's content runs under the sidebar, which gives the strip a leading
+                    // inset: its offset goes from -inset (first tab at the edge) to -inset + overflow.
+                    let minOffset = -geometry.contentInsets.leading
+                    return TabScroll(
                         offset: geometry.contentOffset.x,
-                        maxOffset: max(0, geometry.contentSize.width - geometry.containerSize.width),
+                        minOffset: minOffset,
+                        maxOffset: minOffset + max(0, geometry.contentSize.width - geometry.containerSize.width),
                         width: geometry.containerSize.width
                     )
                 } action: { _, scroll in
@@ -174,12 +178,12 @@ struct TabBar: View {
         // wheel the tabs couldn't be scrolled at all. Over the tabs, vertical scrolling moves them sideways.
         .onLocalEvent(matching: .scrollWheel) { event in
             let scroll = hoverTracker.scroll
-            guard hoverTracker.isOverTabs, scroll.maxOffset > 0,
+            guard hoverTracker.isOverTabs, scroll.maxOffset > scroll.minOffset,
                   abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX)
             else { return event }
             // Wheels report lines, trackpads points.
             let delta = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 24
-            let target = min(max(scroll.offset - delta, 0), scroll.maxOffset)
+            let target = min(max(scroll.offset - delta, scroll.minOffset), scroll.maxOffset)
             // Recorded right away so fast wheel ticks build on each other before the view catches up.
             hoverTracker.scroll.offset = target
             scrollPosition.scrollTo(x: target)
@@ -189,6 +193,7 @@ struct TabBar: View {
 
     private struct TabScroll: Equatable {
         var offset: CGFloat = 0
+        var minOffset: CGFloat = 0
         var maxOffset: CGFloat = 0
         var width: CGFloat = 0
     }
@@ -201,7 +206,7 @@ struct TabBar: View {
         init() {}
 
         init(_ scroll: TabScroll) {
-            canScrollLeft = scroll.offset > 0.5
+            canScrollLeft = scroll.offset > scroll.minOffset + 0.5
             canScrollRight = scroll.offset < scroll.maxOffset - 0.5
         }
     }
@@ -215,7 +220,7 @@ struct TabBar: View {
         Button {
             let scroll = hoverTracker.scroll
             let step = max(scroll.width * 0.8, 120)
-            let target = min(max(scroll.offset + (direction == .left ? -step : step), 0), scroll.maxOffset)
+            let target = min(max(scroll.offset + (direction == .left ? -step : step), scroll.minOffset), scroll.maxOffset)
             hoverTracker.scroll.offset = target
             withAnimation(.easeOut(duration: 0.2)) { scrollPosition.scrollTo(x: target) }
         } label: {
