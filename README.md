@@ -25,7 +25,7 @@ Courier is a small SwiftUI app for the 90% of API work that doesn't need an acco
 ## Features
 
 **Requests**
-- **Tabs** for working on several requests at once. They're restored when you reopen the app, and <kbd>⇧</kbd><kbd>⌘</kbd><kbd>T</kbd> reopens tabs you closed.
+- **Tabs** for working on several requests at once. When they don't fit, scroll them with the arrows at the ends of the tab bar or the scroll wheel. They're restored when you reopen the app, and <kbd>⇧</kbd><kbd>⌘</kbd><kbd>T</kbd> reopens tabs you closed.
 - **Query params stay in sync with the URL.** Edit either one, and switch individual params and headers on or off.
 - **Secrets stay hidden.** Values of headers like `Authorization`, `Cookie`, `X-API-Key` or anything named with "token", "secret" or "key" show as dots until you hover over the value or edit it. You can turn this off in Settings (<kbd>⌘</kbd><kbd>,</kbd>).
 - **Header autocomplete.** Common header names as you type, then typical values for that header (`Content-Type`, `Accept`, `Authorization: Bearer …`). Headers you've used before are suggested too, but never the values of secret ones.
