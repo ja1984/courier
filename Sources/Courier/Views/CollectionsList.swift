@@ -137,6 +137,11 @@ struct CollectionsList: View {
             Button("Rename…") { startRename(.request(request.id), current: request.name) }
             Button("Duplicate") { store.duplicateSavedRequest(request.id) }
             Button("Copy as cURL") { store.copyAsCurl(request.spec) }
+            Menu("Copy As") {
+                ForEach(SnippetLanguage.allCases.filter { $0 != .curl }) { language in
+                    Button(language.title) { store.copy(request.spec, as: language) }
+                }
+            }
             Divider()
             Button("Delete", role: .destructive) { store.deleteSavedRequest(request.id) }
         }

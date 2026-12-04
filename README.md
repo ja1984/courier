@@ -25,11 +25,18 @@ Courier is a small SwiftUI app for the 90% of API work that doesn't need an acco
 ## Features
 
 **Requests**
-- **Tabs** for working on several requests at once. They're restored when you reopen the app, and <kbd>⇧</kbd><kbd>⌘</kbd><kbd>T</kbd> reopens tabs you closed.
+- **Tabs** for working on several requests at once. When they don't fit, scroll them with the arrows at the ends of the tab bar or the scroll wheel. They're restored when you reopen the app, and <kbd>⇧</kbd><kbd>⌘</kbd><kbd>T</kbd> reopens tabs you closed.
 - **Query params stay in sync with the URL.** Edit either one, and switch individual params and headers on or off.
 - **Secrets stay hidden.** Values of headers like `Authorization`, `Cookie`, `X-API-Key` or anything named with "token", "secret" or "key" show as dots until you hover over the value or edit it. You can turn this off in Settings (<kbd>⌘</kbd><kbd>,</kbd>).
 - **Header autocomplete.** Common header names as you type, then typical values for that header (`Content-Type`, `Accept`, `Authorization: Bearer …`). Headers you've used before are suggested too, but never the values of secret ones.
+- An **Auth tab** for a bearer token, basic auth or an API key (as a header or query param). Secret values are hidden until you click the eye. A header or param you set yourself with the same name wins.
 - **Body** as JSON (highlighted, with Beautify), plain text, or form fields. Content-Type is set for you unless you set it yourself.
+
+**Environments**
+- Use **`{{variables}}`** anywhere in a request: URL, params, headers, cookies, body and auth. Pick the active environment (Local, Staging, Production…) from the toolbar and edit them with **Manage Environments…**. Secret-looking values are hidden like secret headers, and environments are encrypted on disk like everything else.
+- History keeps requests as written, with their `{{variables}}`, so reopening one uses the current environment. Copy as cURL and the other Copy As options fill the values in.
+- A request that uses a variable the active environment doesn't define says so under the URL bar. If it's in the URL, the request isn't sent.
+- **Postman collection variables** are imported as an environment named after the collection.
 
 **Cookies**
 - A **Cookies tab** on every request, saved with it. cURL's `-b` lands there, and Copy as cURL puts it back.
@@ -42,17 +49,17 @@ Courier is a small SwiftUI app for the 90% of API work that doesn't need an acco
 - Give a collection a color; its tabs show a dot in that color.
 - Rename, duplicate, delete, copy as cURL, or save any history entry to a collection from the right-click menu.
 - **Export and import** collections as JSON files. Secret values (tokens, API keys, cookies, passwords) are left out of exports unless you tick "Include secret values", so files are safe to share by default.
-- **Import from Postman** (Collection v2.0/v2.1): folders become "Folder / Request" names, Bearer/Basic/API-key auth becomes headers or parameters, and JSON, form and GraphQL bodies carry over. `{{variables}}` are kept as text.
+- **Import from Postman** (Collection v2.0/v2.1): folders become "Folder / Request" names, Bearer, Basic and API-key auth go to the Auth tab, and JSON, form and GraphQL bodies carry over. Collection variables become an environment.
 
 **cURL**
 - **Paste anywhere.** <kbd>⌘</kbd><kbd>V</kbd> with a cURL command on the clipboard opens it in a new tab.
 - Understands Chrome/Safari **"Copy as cURL"**, including multi-line commands and `$'…'` quoting.
 - Supports `-X`, `-H`, `-d`/`--data-raw`/`--data-binary`, `--data-urlencode`, `--json`, `-u`, `-b`, `-A`, `-e`, `-G`, `-I`, `--url` and `-F`. Options it doesn't use, like `--compressed`, `-k` and `-L`, are ignored.
-- **Copy as cURL** turns any request back into a command.
+- **Copy as cURL** turns any request back into a command. The arrow next to the button, the Request menu and the sidebar's right-click menu also copy it as **JavaScript (fetch)**, **Python (requests)** or **Swift (URLSession)**.
 
 **Responses**
 - **Preview, Pretty and Raw** views:
-  - JSON opens in a collapsible tree, with right-click to copy any value.
+  - JSON opens in a collapsible tree. Select text in it, or right-click to copy any value or its path (`$.data.users[3].email`).
   - HTML is rendered, with JavaScript off.
   - XML and HTML are pretty-printed without rewriting their content.
 - **Search** with <kbd>⌘</kbd><kbd>F</kbd> works across every view: highlighted matches and next/previous in text, matches revealed in the JSON tree, and filtering for headers.
@@ -66,7 +73,7 @@ Courier is a small SwiftUI app for the 90% of API work that doesn't need an acco
 **History**
 - The last 500 requests are kept and can be grouped **by date or by host**, searched, reopened, copied as cURL, saved to a collection or deleted.
 - The **History menu** in the menu bar lists your recent requests. Query strings are left out of the menu, since they often carry tokens.
-- Tabs, collections, history and cookies are **encrypted on disk**, with the key kept in your Keychain.
+- Tabs, collections, history, cookies and environments are **encrypted on disk**, with the key kept in your Keychain.
 
 **Updates**
 - A banner tells you when a **new version** is on GitHub, with links to download it or read what's new, or to skip that version. Courier checks once a day; use **Courier › Check for Updates…** to check now, or turn automatic checks off in Settings. The check sends nothing about you or your requests.

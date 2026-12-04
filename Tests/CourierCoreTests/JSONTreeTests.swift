@@ -42,6 +42,31 @@ import Testing
         #expect(tree.collapsibleIDs(atOrBelowDepth: 1) == [tree.root.children[1].id, tree.root.children[2].id])
     }
 
+    @Test func pathOfNode() throws {
+        let tree = try #require(JSONTree(json))
+        #expect(tree.path(of: tree.root) == "$")
+        #expect(tree.path(of: tree.root.children[0]) == "$.name")
+        #expect(tree.path(of: tree.root.children[1].children[1]) == "$.tags[1]")
+        #expect(tree.path(of: tree.root.children[2].children[2]) == "$.meta.none")
+    }
+
+    @Test func pathUsesBracketsForUnusualKeys() throws {
+        let tree = try #require(JSONTree(#"{"content-type":1,"it's":2,"a\"b":3,"_ok$1":4,"1st":5,"":6,"x":[[{"é":7}]]}"#))
+        let keys = tree.root.children
+        #expect(tree.path(of: keys[0]) == "$['content-type']")
+        #expect(tree.path(of: keys[1]) == #"$['it\'s']"#)
+        #expect(tree.path(of: keys[2]) == #"$['a"b']"#)
+        #expect(tree.path(of: keys[3]) == "$._ok$1")
+        #expect(tree.path(of: keys[4]) == "$['1st']")
+        #expect(tree.path(of: keys[5]) == "$['']")
+        #expect(tree.path(of: keys[6].children[0].children[0].children[0]) == "$.x[0][0]['é']")
+    }
+
+    @Test func pathOfTopLevelArrayItem() throws {
+        let tree = try #require(JSONTree(#"[{"id":1},{"id":2}]"#))
+        #expect(tree.path(of: tree.root.children[1].children[0]) == "$[1].id")
+    }
+
     @Test func copyTextOfNode() throws {
         let tree = try #require(JSONTree(json))
         #expect(tree.text(of: tree.root.children[0]) == #""Ada""#)
