@@ -192,7 +192,7 @@ private struct URLBar: View {
             .controlSize(.large)
             .fixedSize()
             .disabled(isURLEmpty)
-            .tooltip(didCopy ? "Copied ✓" : "Copy as cURL (⇧⌘C). Click the arrow for fetch, Python or Swift.")
+            .tooltip(didCopy ? "Copied ✓" : "Copy as cURL (⇧⌘C)")
             .accessibilityLabel(didCopy ? "Copied" : "Copy as cURL")
             .accessibilityHint("Open the menu to copy as JavaScript, Python or Swift")
             // Reverts the checkmark; cancelled automatically if the view goes away.
