@@ -94,9 +94,6 @@ struct TabBar: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            if arrows.isOverflowing {
-                scrollArrow(.left, disabled: !arrows.canScrollLeft)
-            }
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 4) {
@@ -138,12 +135,18 @@ struct TabBar: View {
                     if newArrows != arrows { arrows = newArrows }
                 }
                 .onHover { hoverTracker.isOverTabs = $0 }
+                // Floating over the edges, only toward where there's more to see. Inline arrows
+                // would change the strip's width as they come and go and shift every tab.
+                .overlay(alignment: .leading) {
+                    if arrows.canScrollLeft { scrollArrow(.left).transition(.opacity) }
+                }
+                .overlay(alignment: .trailing) {
+                    if arrows.canScrollRight { scrollArrow(.right).transition(.opacity) }
+                }
+                .animation(.easeOut(duration: 0.15), value: arrows)
                 .onChange(of: store.selectedTabID) { _, id in
                     withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(id) }
                 }
-            }
-            if arrows.isOverflowing {
-                scrollArrow(.right, disabled: !arrows.canScrollRight)
             }
             Divider().frame(height: 18)
             Button {
@@ -190,16 +193,14 @@ struct TabBar: View {
         var width: CGFloat = 0
     }
 
-    /// Whether the tabs overflow, and which way they can still scroll.
+    /// Which way the tabs can still scroll.
     private struct TabArrows: Equatable {
-        var isOverflowing = false
         var canScrollLeft = false
         var canScrollRight = false
 
         init() {}
 
         init(_ scroll: TabScroll) {
-            isOverflowing = scroll.maxOffset > 0.5
             canScrollLeft = scroll.offset > 0.5
             canScrollRight = scroll.offset < scroll.maxOffset - 0.5
         }
@@ -210,7 +211,7 @@ struct TabBar: View {
     private enum ArrowDirection { case left, right }
 
     /// Scrolls by most of the visible width, keeping a sliver of the previous tabs in view.
-    private func scrollArrow(_ direction: ArrowDirection, disabled: Bool) -> some View {
+    private func scrollArrow(_ direction: ArrowDirection) -> some View {
         Button {
             let scroll = hoverTracker.scroll
             let step = max(scroll.width * 0.8, 120)
@@ -224,7 +225,16 @@ struct TabBar: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
-        .disabled(disabled)
+        // Solid under the button, fading toward the tabs so the cut-off tab reads as "more this way".
+        .padding(direction == .left ? .trailing : .leading, 18)
+        .background(
+            LinearGradient(
+                stops: [.init(color: Theme.content, location: 0.55), .init(color: Theme.content.opacity(0), location: 1)],
+                startPoint: direction == .left ? .leading : .trailing,
+                endPoint: direction == .left ? .trailing : .leading
+            )
+            .allowsHitTesting(false)
+        )
         .tooltip(direction == .left ? "Scroll tabs left" : "Scroll tabs right")
         .accessibilityLabel(direction == .left ? "Scroll tabs left" : "Scroll tabs right")
     }
