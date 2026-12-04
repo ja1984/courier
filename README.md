@@ -52,7 +52,7 @@ Courier is a small SwiftUI app for the 90% of API work that doesn't need an acco
 
 **Responses**
 - **Preview, Pretty and Raw** views:
-  - JSON opens in a collapsible tree, with right-click to copy any value.
+  - JSON opens in a collapsible tree. Select text in it, or right-click to copy any value or its path (`$.data.users[3].email`).
   - HTML is rendered, with JavaScript off.
   - XML and HTML are pretty-printed without rewriting their content.
 - **Search** with <kbd>⌘</kbd><kbd>F</kbd> works across every view: highlighted matches and next/previous in text, matches revealed in the JSON tree, and filtering for headers.
