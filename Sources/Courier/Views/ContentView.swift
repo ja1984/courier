@@ -121,6 +121,10 @@ struct TabBar: View {
                     .padding(.horizontal, 8)
                     .padding(.vertical, 6)
                 }
+                // A scroll view whose edge touches the safe area extends under the (open) sidebar and
+                // takes it as a content inset, and SwiftUI then cuts its scroll range short by that
+                // inset: the last tabs couldn't be reached. Keeping the edge 1pt off stops the extension.
+                .padding(.leading, 1)
                 .scrollPosition($scrollPosition)
                 .onScrollGeometryChange(for: TabScroll.self) { geometry in
                     // The window's content runs under the sidebar, which gives the strip a leading
