@@ -51,6 +51,8 @@ public struct RequestSpec: Hashable, Codable, Sendable {
     public var formFields: [KeyValue]
     /// Cookies set on this request (the Cookies tab), sent in the Cookie header.
     public var cookies: [KeyValue]
+    /// The Auth tab. Applied when sending (see `applyingAuth()`).
+    public var auth: RequestAuth
 
     public init(
         method: HTTPMethod = .get,
@@ -60,7 +62,8 @@ public struct RequestSpec: Hashable, Codable, Sendable {
         bodyKind: BodyKind = .none,
         bodyText: String = "",
         formFields: [KeyValue] = [],
-        cookies: [KeyValue] = []
+        cookies: [KeyValue] = [],
+        auth: RequestAuth = RequestAuth()
     ) {
         self.method = method
         self.url = url
@@ -70,6 +73,7 @@ public struct RequestSpec: Hashable, Codable, Sendable {
         self.bodyText = bodyText
         self.formFields = formFields
         self.cookies = cookies
+        self.auth = auth
     }
 
     /// Update the URL and re-derive params from its query, keeping disabled params.
@@ -139,6 +143,7 @@ public struct RequestSpec: Hashable, Codable, Sendable {
         return method == other.method && url == other.url && bodyKind == other.bodyKind && bodyText == other.bodyText
             && rows(params) == rows(other.params) && rows(headers) == rows(other.headers)
             && rows(formFields) == rows(other.formFields) && rows(cookies) == rows(other.cookies)
+            && auth == other.auth
     }
 
     /// Host and path for compact display (tab titles, history rows).
@@ -181,7 +186,7 @@ extension StringProtocol {
 }
 
 extension RequestSpec {
-    /// Decodes files from older versions too, which have no `cookies`.
+    /// Decodes files from older versions too, which have no `cookies` or `auth`.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         method = try container.decode(HTTPMethod.self, forKey: .method)
@@ -192,5 +197,6 @@ extension RequestSpec {
         bodyText = try container.decode(String.self, forKey: .bodyText)
         formFields = try container.decode([KeyValue].self, forKey: .formFields)
         cookies = try container.decodeIfPresent([KeyValue].self, forKey: .cookies) ?? []
+        auth = try container.decodeIfPresent(RequestAuth.self, forKey: .auth) ?? RequestAuth()
     }
 }

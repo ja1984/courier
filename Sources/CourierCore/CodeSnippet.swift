@@ -20,7 +20,8 @@ public enum SnippetLanguage: String, CaseIterable, Identifiable, Sendable {
 /// are included, the same as Copy as cURL.
 public enum CodeSnippet {
     public static func make(_ language: SnippetLanguage, for spec: RequestSpec) -> String {
-        switch language {
+        let spec = spec.applyingAuth()
+        return switch language {
         case .curl: CurlExporter.command(for: spec)
         case .fetch: fetch(spec)
         case .python: python(spec)

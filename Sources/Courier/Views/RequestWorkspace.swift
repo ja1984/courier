@@ -2,7 +2,7 @@ import CourierCore
 import SwiftUI
 
 private enum RequestSection: String, CaseIterable, Identifiable {
-    case params, headers, cookies, body
+    case params, auth, headers, cookies, body
     var id: String { rawValue }
 }
 
@@ -51,6 +51,8 @@ struct RequestWorkspace: View {
                             masksSecrets: true,
                             suggestions: headerSuggestions
                         )
+                    case .auth:
+                        AuthEditor(spec: $tab.spec)
                     case .cookies:
                         CookiesEditor(tab: tab, store: store)
                     case .body:
@@ -75,6 +77,8 @@ struct RequestWorkspace: View {
         case .params:
             let count = tab.spec.params.filter { $0.isEnabled && !$0.key.isEmpty }.count
             return count > 0 ? "Params (\(count))" : "Params"
+        case .auth:
+            return tab.spec.auth.kind == .none ? "Auth" : "Auth · \(tab.spec.auth.kind.shortTitle)"
         case .headers:
             let count = tab.spec.enabledHeaders.count
             return count > 0 ? "Headers (\(count))" : "Headers"

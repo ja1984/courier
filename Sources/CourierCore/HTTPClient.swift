@@ -83,6 +83,7 @@ public enum HTTPClient {
     /// Builds the request. Cookies are sent as one Cookie header: those from the jar that match
     /// the URL, overridden by the request's own (Cookie headers and the Cookies tab).
     public static func makeURLRequest(from spec: RequestSpec, jar: CookieJar? = nil, at now: Date = Date()) throws -> URLRequest {
+        let spec = spec.applyingAuth()
         var raw = spec.url.trimmed
         guard !raw.isEmpty else { throw RequestBuildError.emptyURL }
         if !raw.contains("://") { raw = "http://" + raw }

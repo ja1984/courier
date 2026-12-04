@@ -66,6 +66,7 @@ public enum CollectionTransfer {
             spec.setParams(spec.params.map(blankIfSecret))
         }
         spec.formFields = spec.formFields.map(blankIfSecret)
+        spec.auth = spec.auth.withoutSecrets
         // Any cookie can be a session.
         spec.cookies = spec.cookies.map { cookie in
             var cookie = cookie
@@ -128,7 +129,7 @@ public enum CollectionTransfer {
 // MARK: - Postman
 
 /// Converts a Postman Collection (v2.0/v2.1) into one Courier collection.
-/// Folders are flattened into request names ("Users / Get user"); auth becomes headers or params.
+/// Folders are flattened into request names ("Users / Get user"); bearer, basic and API-key auth go in the Auth tab.
 private struct PostmanImporter {
     let root: [String: Any]
     private var requests: [SavedRequest] = []
@@ -201,6 +202,7 @@ private struct PostmanImporter {
 
         noteVariables(in: spec.url)
         spec.headers.forEach { noteVariables(in: $0.value) }
+        [spec.auth.token, spec.auth.username, spec.auth.password, spec.auth.apiKeyValue].forEach { noteVariables(in: $0) }
         noteVariables(in: spec.bodyText)
         return spec
     }
@@ -214,21 +216,13 @@ private struct PostmanImporter {
             }
             return (auth[type] as? [String: Any])?[key].map { "\($0)" }
         }
-        let hasAuthorization = spec.headers.contains { $0.key.caseInsensitiveCompare("Authorization") == .orderedSame }
         switch type {
         case "bearer":
-            if !hasAuthorization { spec.headers.append(KeyValue("Authorization", "Bearer \(field("token") ?? "")")) }
+            spec.auth = .bearer(field("token") ?? "")
         case "basic":
-            let credentials = Data("\(field("username") ?? ""):\(field("password") ?? "")".utf8).base64EncodedString()
-            if !hasAuthorization { spec.headers.append(KeyValue("Authorization", "Basic \(credentials)")) }
+            spec.auth = .basic(field("username") ?? "", field("password") ?? "")
         case "apikey":
-            let key = field("key") ?? "X-API-Key"
-            let value = field("value") ?? ""
-            if field("in") == "query" {
-                spec.setParams(spec.params + [KeyValue(key, value)])
-            } else {
-                spec.headers.append(KeyValue(key, value))
-            }
+            spec.auth = .apiKey(field("key") ?? "X-API-Key", field("value") ?? "", in: field("in") == "query" ? .query : .header)
         default:
             notes.insert("Postman “\(type)” auth isn't supported; add those headers yourself.")
         }

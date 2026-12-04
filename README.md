@@ -29,6 +29,7 @@ Courier is a small SwiftUI app for the 90% of API work that doesn't need an acco
 - **Query params stay in sync with the URL.** Edit either one, and switch individual params and headers on or off.
 - **Secrets stay hidden.** Values of headers like `Authorization`, `Cookie`, `X-API-Key` or anything named with "token", "secret" or "key" show as dots until you hover over the value or edit it. You can turn this off in Settings (<kbd>⌘</kbd><kbd>,</kbd>).
 - **Header autocomplete.** Common header names as you type, then typical values for that header (`Content-Type`, `Accept`, `Authorization: Bearer …`). Headers you've used before are suggested too, but never the values of secret ones.
+- An **Auth tab** for a bearer token, basic auth or an API key (as a header or query param). Secret values are hidden until you click the eye. A header or param you set yourself with the same name wins.
 - **Body** as JSON (highlighted, with Beautify), plain text, or form fields. Content-Type is set for you unless you set it yourself.
 
 **Cookies**
@@ -42,7 +43,7 @@ Courier is a small SwiftUI app for the 90% of API work that doesn't need an acco
 - Give a collection a color; its tabs show a dot in that color.
 - Rename, duplicate, delete, copy as cURL, or save any history entry to a collection from the right-click menu.
 - **Export and import** collections as JSON files. Secret values (tokens, API keys, cookies, passwords) are left out of exports unless you tick "Include secret values", so files are safe to share by default.
-- **Import from Postman** (Collection v2.0/v2.1): folders become "Folder / Request" names, Bearer/Basic/API-key auth becomes headers or parameters, and JSON, form and GraphQL bodies carry over. `{{variables}}` are kept as text.
+- **Import from Postman** (Collection v2.0/v2.1): folders become "Folder / Request" names, Bearer, Basic and API-key auth carry over to the Auth tab, and JSON, form and GraphQL bodies carry over. `{{variables}}` are kept as text.
 
 **cURL**
 - **Paste anywhere.** <kbd>⌘</kbd><kbd>V</kbd> with a cURL command on the clipboard opens it in a new tab.

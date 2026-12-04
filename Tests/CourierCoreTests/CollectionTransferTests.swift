@@ -136,24 +136,27 @@ import Testing
         #expect(get.url == "https://shop.test/users/1?expand=orders")
         #expect(get.params.map(\.key) == ["expand", "fields"])
         #expect(get.params.last?.isEnabled == false)
-        #expect(get.headers.map(\.key) == ["Accept", "X-Debug", "Authorization"])
+        #expect(get.headers.map(\.key) == ["Accept", "X-Debug"])
         #expect(get.headers[1].isEnabled == false)
         // Inherited from the collection.
-        #expect(get.headers[2].value == "Bearer {{token}}")
+        #expect(get.auth == .bearer("{{token}}"))
 
         let create = collection.requests[1].spec
         #expect(create.url == "https://shop.test/users")
         #expect(create.bodyKind == .json)
         #expect(create.bodyText == #"{"name":"Ada"}"#)
-        #expect(create.headers.first { $0.key == "Authorization" }?.value == "Basic \(Data("ada:pw".utf8).base64EncodedString())")
+        #expect(create.auth == .basic("ada", "pw"))
 
         let login = collection.requests[2].spec
-        #expect(login.headers.isEmpty) // noauth overrides the collection's bearer token
+        #expect(login.headers.isEmpty)
+        #expect(login.auth.kind == .none) // noauth overrides the collection's bearer token
         #expect(login.bodyKind == .form)
         #expect(login.formFields.map(\.key) == ["user"])
 
         let search = collection.requests[3].spec
-        #expect(search.url == "https://shop.test/graphql?api_key=k1")
+        #expect(search.url == "https://shop.test/graphql")
+        #expect(search.auth == .apiKey("api_key", "k1", in: .query))
+        #expect(search.applyingAuth().url == "https://shop.test/graphql?api_key=k1")
         #expect(search.bodyKind == .json)
         #expect(search.bodyText.contains("products"))
         #expect(search.bodyText.contains("\"first\" : 5"))
