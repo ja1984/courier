@@ -36,6 +36,7 @@ Courier is a small SwiftUI app for the 90% of API work that doesn't need an acco
 - Use **`{{variables}}`** anywhere in a request: URL, params, headers, cookies, body and auth. Pick the active environment (Local, Staging, Production…) from the toolbar and edit them with **Manage Environments…**. Secret-looking values are hidden like secret headers, and environments are encrypted on disk like everything else.
 - History keeps requests as written, with their `{{variables}}`, so reopening one uses the current environment. Copy as cURL and the other Copy As options fill the values in.
 - A request that uses a variable the active environment doesn't define says so under the URL bar. If it's in the URL, the request isn't sent.
+- Variables are **tinted** in the URL bar and the Params, Headers, Cookies and form tables (orange with a warning triangle when undefined); hover one to see its value. Typing **`{{`** suggests the environment's variables, with **Add Variable…** to create one on the spot.
 - **Postman collection variables** are imported as an environment named after the collection.
 
 **Cookies**
@@ -169,7 +170,7 @@ scripts/         build-app.sh (bundle + install), make-dmg.sh, notarize.sh, rele
 ## Known limitations
 
 - `-F` multipart fields are imported as URL-encoded form fields, so file uploads aren't supported yet.
-- No environments/variables yet, and collections can't be nested or reordered yet.
+- Collections can't be nested or reordered yet.
 - Postman import: file uploads in form-data, and auth types other than Bearer, Basic and API key, aren't carried over (the import tells you).
 - Over HTTP/2 and HTTP/3, header sizes are the compressed on-the-wire bytes, so they're approximate.
 - Redirects are always followed. Each hop is listed, but the network and timing details describe the final response.

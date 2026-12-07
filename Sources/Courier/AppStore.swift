@@ -500,6 +500,12 @@ final class AppStore {
         }
     }
 
+    /// "Add Variable" from a field's `{{` suggestions: adds it, then opens the editor to fill in its value.
+    func addVariable(named name: String) {
+        environments.addVariable(named: name)
+        isManagingEnvironments = true
+    }
+
     func saveEnvironments() {
         pendingEnvironmentsSave?.cancel()
         pendingEnvironmentsSave = nil

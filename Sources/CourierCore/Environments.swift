@@ -41,6 +41,17 @@ public struct EnvironmentLibrary: Hashable, Codable, Sendable {
     /// The active environment's variables, or none.
     public var activeValues: [String: String] { active?.values ?? [:] }
 
+    /// Names to offer when typing `{{`: the active environment's, in its order, or with none
+    /// active, every environment's, once each.
+    public var completionNames: [String] {
+        let sources = active.map { [$0] } ?? environments
+        var seen = Set<String>()
+        return sources.flatMap(\.variables)
+            .filter(\.isEnabled)
+            .map(\.key.trimmed)
+            .filter { !$0.isEmpty && seen.insert($0).inserted }
+    }
+
     /// Adds an environment, renaming it when the name is taken ("Staging 2"). Returns its id.
     @discardableResult
     public mutating func add(_ environment: RequestEnvironment) -> UUID {
@@ -57,6 +68,26 @@ public struct EnvironmentLibrary: Hashable, Codable, Sendable {
             variables: original.variables.map { KeyValue($0.key, $0.value, isEnabled: $0.isEnabled) }
         )
         return add(copy)
+    }
+
+    /// Adds an empty variable called `name` for "Add Variable" while typing `{{`: to the active
+    /// environment, or with none active the first one, or with none at all a new active one.
+    /// A name that's already there, or an empty one, adds nothing. Returns the environment's id.
+    @discardableResult
+    public mutating func addVariable(named name: String) -> UUID {
+        let id: UUID
+        if let target = activeID ?? environments.first?.id {
+            id = target
+        } else {
+            id = add(RequestEnvironment(name: "Default"))
+            activeID = id
+        }
+        let name = name.trimmed
+        guard !name.isEmpty, let index = environments.firstIndex(where: { $0.id == id }),
+              !environments[index].variables.contains(where: { $0.key.trimmed == name })
+        else { return id }
+        environments[index].variables.append(KeyValue(name, ""))
+        return id
     }
 
     public mutating func remove(_ id: UUID) {
@@ -84,6 +115,63 @@ public enum Variables {
         guard text.contains("{{") else { return [] }
         var seen = Set<String>()
         return text.matches(of: pattern).map { String($0.output.1) }.filter { seen.insert($0).inserted }
+    }
+
+    /// One `{{name}}` in a text, where it is. Also matches the percent-encoded form
+    /// (`%7B%7Bname%7D%7D`) that variables typed in the Params table take in the URL.
+    public struct Occurrence: Hashable, Sendable {
+        public let name: String
+        public let range: Range<String.Index>
+    }
+
+    private static var occurrencePattern: Regex<(Substring, Substring)> {
+        /(?:\{\{|%7[Bb]%7[Bb])\s*([A-Za-z0-9_.\-]+)\s*(?:\}\}|%7[Dd]%7[Dd])/
+    }
+
+    /// Every variable in the text, in order, repeats included.
+    public static func occurrences(in text: String) -> [Occurrence] {
+        guard text.contains("{{") || text.range(of: "%7B%7B", options: .caseInsensitive) != nil else { return [] }
+        return text.matches(of: occurrencePattern).map { Occurrence(name: String($0.output.1), range: $0.range) }
+    }
+
+    /// A `{{` at the end of `text` that isn't closed yet, and the part of a name typed after it:
+    /// `"Bearer {{au"` gives the index after `{{` and `"au"`. nil when the text doesn't end in one.
+    public static func partialName(atEndOf text: String) -> (start: String.Index, prefix: String)? {
+        guard let open = text.range(of: "{{", options: .backwards) else { return nil }
+        let typed = text[open.upperBound...]
+        let prefix = typed.drop { $0 == " " }
+        guard prefix.allSatisfy({ $0.isLetter || $0.isNumber || "_.-".contains($0) }) else { return nil }
+        return (open.upperBound, String(prefix))
+    }
+
+    /// Names that fit what's been typed after `{{`: those starting with it first, then those
+    /// containing it, ignoring case.
+    public static func matching(_ prefix: String, in names: [String]) -> [String] {
+        guard !prefix.isEmpty else { return names }
+        let starts = names.filter { $0.range(of: prefix, options: [.caseInsensitive, .anchored]) != nil }
+        let contains = names.filter { !starts.contains($0) && $0.range(of: prefix, options: .caseInsensitive) != nil }
+        return starts + contains
+    }
+
+    /// For a field being typed in: each name that fits the unclosed `{{` at the end of `text`,
+    /// with the field's text once that name is picked (`"Bearer {{authToken}}"`).
+    public static func completions(for text: String, names: [String]) -> [(name: String, text: String)] {
+        guard let partial = partialName(atEndOf: text) else { return [] }
+        let head = text[..<partial.start]
+        return matching(partial.prefix, in: names).map { ($0, "\(head)\($0)}}") }
+    }
+
+    /// What hovering a variable shows: its value in the active environment, or why there's none.
+    public static func describe(_ name: String, values: [String: String], environmentName: String?) -> String {
+        let place = environmentName.map { "“\($0)”" }
+        guard let value = values[name] else {
+            guard let place else { return "{{\(name)}} isn't defined: no environment selected" }
+            return "{{\(name)}} isn't defined in \(place)"
+        }
+        guard !value.isEmpty else { return "{{\(name)}} is empty in \(place ?? "this environment")" }
+        var shown = value.replacingOccurrences(of: "\r\n", with: " ").replacingOccurrences(of: "\n", with: " ")
+        if shown.count > 160 { shown = "\(shown.prefix(159))…" }
+        return "\(name) = \(shown)"
     }
 
     /// Replaces each known variable with its value; unknown ones stay as written.

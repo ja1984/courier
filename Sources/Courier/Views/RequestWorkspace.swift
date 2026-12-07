@@ -69,6 +69,8 @@ struct RequestWorkspace: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .environment(\.requestVariables, RequestVariables(library: store.environments))
+                .environment(\.addVariable, AddVariableAction { store.addVariable(named: $0) })
             }
             .padding(14)
             .frame(minHeight: 200, idealHeight: 300)
@@ -103,7 +105,7 @@ struct RequestWorkspace: View {
 private struct URLBar: View {
     @Bindable var tab: RequestTab
     let store: AppStore
-    @FocusState private var isURLFocused: Bool
+    @State private var isURLFocused = false
     @State private var didCopy = false
 
     private var isURLEmpty: Bool { tab.spec.url.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -133,16 +135,17 @@ private struct URLBar: View {
                     .frame(height: 18)
                     .padding(.horizontal, 10)
 
-                TextField(
-                    "Enter a URL or paste a cURL command",
-                    text: Binding(get: { tab.spec.url }, set: { tab.updateURL($0) })
+                VariableURLField(
+                    text: Binding(get: { tab.spec.url }, set: { tab.updateURL($0) }),
+                    isFocused: $isURLFocused,
+                    placeholder: "Enter a URL or paste a cURL command",
+                    values: store.environments.activeValues,
+                    environmentName: store.environments.active?.name,
+                    completionNames: store.environments.completionNames,
+                    focusOnAppear: tab.spec.url.isEmpty,
+                    onSubmit: { store.send(tab) }
                 )
-                .textFieldStyle(.plain)
-                .font(.system(size: 13, design: .monospaced))
-                .focused($isURLFocused)
-                // The whole bar draws the focus ring; without this the field adds a second one.
-                .focusEffectDisabled()
-                .onSubmit { store.send(tab) }
+                .frame(height: VariableURLField.height)
                 .padding(.trailing, 10)
             }
             .padding(.vertical, 8)
@@ -201,9 +204,6 @@ private struct URLBar: View {
                 try? await Task.sleep(for: .seconds(1.5))
                 didCopy = false
             }
-        }
-        .onAppear {
-            if tab.spec.url.isEmpty { isURLFocused = true }
         }
     }
 

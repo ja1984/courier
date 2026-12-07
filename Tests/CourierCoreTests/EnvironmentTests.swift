@@ -103,4 +103,85 @@ import Testing
         #expect(library.activeValues.isEmpty)
         #expect(library.environments.map(\.id) == [first, library.environments[1].id, copy])
     }
+
+    @Test func findsEveryOccurrenceWithItsRange() {
+        let text = "https://{{baseUrl}}/users/{{ id }}?q=%7B%7Bid%7d%7D&x={{baseUrl}}"
+        let found = Variables.occurrences(in: text)
+        #expect(found.map(\.name) == ["baseUrl", "id", "id", "baseUrl"])
+        #expect(found.map { String(text[$0.range]) } == ["{{baseUrl}}", "{{ id }}", "%7B%7Bid%7d%7D", "{{baseUrl}}"])
+    }
+
+    @Test func ignoresTextWithoutVariables() {
+        #expect(Variables.occurrences(in: "https://example.com/{a}/{{#each}}").isEmpty)
+        #expect(Variables.occurrences(in: "").isEmpty)
+    }
+
+    @Test func describesAVariableForHover() {
+        let values = ["baseUrl": "api.example.com", "empty": "", "multi": "a\nb"]
+        #expect(Variables.describe("baseUrl", values: values, environmentName: "Staging") == "baseUrl = api.example.com")
+        #expect(Variables.describe("multi", values: values, environmentName: "Staging") == "multi = a b")
+        #expect(Variables.describe("empty", values: values, environmentName: "Staging") == "{{empty}} is empty in “Staging”")
+        #expect(Variables.describe("token", values: values, environmentName: "Staging") == "{{token}} isn't defined in “Staging”")
+        #expect(Variables.describe("token", values: [:], environmentName: nil) == "{{token}} isn't defined: no environment selected")
+    }
+
+    @Test func shortensLongValuesInTheHover() {
+        let long = String(repeating: "x", count: 500)
+        let text = Variables.describe("v", values: ["v": long], environmentName: nil)
+        #expect(text == "v = \(String(repeating: "x", count: 159))…")
+    }
+
+    @Test func findsTheUnclosedVariableAtTheEnd() {
+        #expect(Variables.partialName(atEndOf: "Bearer {{au")?.prefix == "au")
+        #expect(Variables.partialName(atEndOf: "https://{{")?.prefix == "")
+        #expect(Variables.partialName(atEndOf: "{{ base")?.prefix == "base")
+        #expect(Variables.partialName(atEndOf: "{{baseUrl}}/users") == nil)
+        #expect(Variables.partialName(atEndOf: "{{a}} {{b")?.prefix == "b")
+        #expect(Variables.partialName(atEndOf: "no braces") == nil)
+        #expect(Variables.partialName(atEndOf: "{{a b") == nil)
+    }
+
+    @Test func completesVariableNames() {
+        let names = ["baseUrl", "authToken", "userId", "tokenTtl"]
+        #expect(Variables.matching("tok", in: names) == ["tokenTtl", "authToken"])
+        #expect(Variables.matching("", in: names) == names)
+        let completions = Variables.completions(for: "Bearer {{AUTH", names: names)
+        #expect(completions.map(\.name) == ["authToken"])
+        #expect(completions.map(\.text) == ["Bearer {{authToken}}"])
+        #expect(Variables.completions(for: "Bearer {{authToken}}", names: names).isEmpty)
+    }
+
+    @Test func offersTheActiveEnvironmentsNamesOrAllOfThem() {
+        var library = EnvironmentLibrary()
+        let staging = library.add(RequestEnvironment(name: "Staging", variables: [
+            KeyValue("baseUrl", "s"), KeyValue("token", "t"), KeyValue("off", "x", isEnabled: false),
+        ]))
+        library.add(RequestEnvironment(name: "Local", variables: [KeyValue("baseUrl", "l"), KeyValue("port", "8080")]))
+        #expect(library.completionNames == ["baseUrl", "token", "port"])
+        library.activeID = staging
+        #expect(library.completionNames == ["baseUrl", "token"])
+    }
+
+    @Test func addsAVariableToTheActiveEnvironment() {
+        var library = EnvironmentLibrary()
+        let local = library.add(RequestEnvironment(name: "Local"))
+        let staging = library.add(RequestEnvironment(name: "Staging", variables: [KeyValue("baseUrl", "s")]))
+        library.activeID = staging
+        #expect(library.addVariable(named: " token ") == staging)
+        #expect(library.addVariable(named: "baseUrl") == staging)
+        #expect(library.addVariable(named: "") == staging)
+        #expect(library.active?.variables.map(\.key) == ["baseUrl", "token"])
+
+        library.activeID = nil
+        #expect(library.addVariable(named: "port") == local)
+        #expect(library.environments[0].variables.map(\.key) == ["port"])
+    }
+
+    @Test func addingAVariableWithNoEnvironmentsCreatesOne() {
+        var library = EnvironmentLibrary()
+        let id = library.addVariable(named: "baseUrl")
+        #expect(library.activeID == id)
+        #expect(library.active?.name == "Default")
+        #expect(library.active?.variables.map(\.key) == ["baseUrl"])
+    }
 }
