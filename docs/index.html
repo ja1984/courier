@@ -263,6 +263,13 @@ h2 { font-size: clamp(32px, 4.4vw, 50px); line-height: 1.07; letter-spacing: -0.
 .secret .v { letter-spacing: .1em; }
 .secret:hover .v.mask, .secret .v.real { display: none; }
 .secret:hover .v.real { display: inline; letter-spacing: 0; }
+.varbar { position: relative; display: inline-flex; align-items: center; gap: 10px; margin-top: 16px; font-size: 13px; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); background: color-mix(in srgb, var(--text) 3%, transparent); cursor: default; }
+.varbar .m { color: #22c55e; font-weight: 650; }
+.varbar .var { position: relative; padding: 1px 3px; border-radius: 4px; color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.varbar .var.missing { color: #ea580c; background: color-mix(in srgb, #f97316 18%, transparent); }
+.varbar .tip { position: absolute; left: 50%; top: calc(100% + 8px); transform: translateX(-50%); white-space: nowrap; font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 12px; font-weight: 500; color: var(--text); padding: 4px 9px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg, #fff); box-shadow: 0 4px 14px rgba(0,0,0,.12); opacity: 0; pointer-events: none; transition: opacity .15s; z-index: 2; }
+.varbar .var:hover .tip { opacity: 1; }
+@media (max-width: 480px) { .varbar { border-radius: 12px; align-items: flex-start; } .varbar > span:last-child { word-break: break-all; } }
 .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 14px; }
 .tabs span { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--text) 6%, transparent); }
 .tabs i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
@@ -412,17 +419,28 @@ footer a:hover { color: var(--text); }
       <div class="card reveal" style="--c:#f59e0b">
         <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></div>
         <h3>Bring your Postman stuff</h3>
-        <p>Import Postman v2.0/v2.1 collections — folders, auth, JSON, form and GraphQL bodies come along.</p>
+        <p>Import Postman v2.0/v2.1 collections — folders, auth, variables, JSON, form and GraphQL bodies come along.</p>
+      </div>
+      <div class="card wide reveal" style="--c:#6366f1">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg></div>
+        <h3>Environments &amp; variables</h3>
+        <p>Write <code>{{baseUrl}}</code> once and switch between Local, Staging and Production from the toolbar. Variables are highlighted wherever you use them, hover one to see its value, and a missing one is flagged before you send. Type <code>{{</code> to pick from your variables, or add a new one on the spot.</p>
+        <div class="varbar mono"><span class="m">GET</span><span>https://<span class="var">{{baseUrl}}<span class="tip">baseUrl = api.staging.example.com</span></span>/users/<span class="var missing">{{userId}}<span class="tip">{{userId}} isn't defined in “Staging”</span></span></span></div>
+      </div>
+      <div class="card reveal" style="--c:#0ea5e9">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.2-8.2"/><path d="m16 7 2 2"/><path d="m18 5 2 2"/></svg></div>
+        <h3>Auth without the boilerplate</h3>
+        <p>Bearer token, Basic or API key (as a header or query param) in its own tab. It's applied on send and in every copied snippet, and works with variables.</p>
       </div>
       <div class="card wide reveal" style="--c:#06b6d4">
         <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg></div>
         <h3>Responses you can actually read</h3>
-        <p>JSON in a collapsible tree, rendered HTML, pretty-printed XML, and <kbd>⌘</kbd><kbd>F</kbd> search across all of it. Click the status for a timing waterfall (DNS, TCP, TLS, first byte), sizes, IPs, TLS details and the certificate. Redirects aren't hidden either: every hop is listed.</p>
+        <p>JSON in a collapsible tree, rendered HTML, pretty-printed XML, and <kbd>⌘</kbd><kbd>F</kbd> search across all of it. Click the status for a timing waterfall (DNS, TCP, TLS, first byte), sizes, IPs, TLS details and the certificate. Redirects aren't hidden either: every hop is listed. Select and copy any part of the JSON, right-click a value to copy its JSON path, or save the body to a file.</p>
       </div>
       <div class="card reveal" style="--c:#22c55e">
         <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17 10 11 4 5"/><path d="M12 19h8"/></svg></div>
         <h3>Fluent in cURL</h3>
-        <p>Chrome &amp; Safari “Copy as cURL”, multi-line, <code>-H</code>, <code>-d</code>, <code>--json</code>, <code>-u</code>, <code>-F</code> and more. And any request copies back out as cURL.</p>
+        <p>Chrome &amp; Safari “Copy as cURL”, multi-line, <code>-H</code>, <code>-d</code>, <code>--json</code>, <code>-u</code>, <code>-F</code> and more. Any request copies back out as cURL, JavaScript <code>fetch</code>, Python or Swift.</p>
       </div>
       <div class="card wide reveal" style="--c:#d97706">
         <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9 4 4 0 0 1-4-4 4 4 0 0 1-5-5z"/><circle cx="8.5" cy="11" r="1"/><circle cx="12" cy="16" r="1"/><circle cx="15.5" cy="13" r="1"/></svg></div>
@@ -437,7 +455,7 @@ footer a:hover { color: var(--text); }
       <div class="card reveal" style="--c:#3b82f6">
         <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18"/></svg></div>
         <h3>Tabs that remember</h3>
-        <p>Tabs come back when you reopen the app, and <kbd>⇧</kbd><kbd>⌘</kbd><kbd>T</kbd> brings back the one you just closed.</p>
+        <p>Tabs come back when you reopen the app, and <kbd>⇧</kbd><kbd>⌘</kbd><kbd>T</kbd> brings back the one you just closed. Got a lot open? The tab bar scrolls.</p>
       </div>
       <div class="card reveal" style="--c:#ec4899">
         <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
@@ -462,7 +480,7 @@ footer a:hover { color: var(--text); }
     </div>
     <div class="promise">
       <div class="stat reveal"><div class="big grad">0</div><p>accounts, sign-ins or cloud workspaces.</p></div>
-      <div class="stat reveal"><div class="big grad">AES-GCM</div><p>Tabs, collections, history and cookies are encrypted on disk, with the key in your Keychain.</p></div>
+      <div class="stat reveal"><div class="big grad">AES-GCM</div><p>Tabs, collections, history, cookies and environments are encrypted on disk, with the key in your Keychain.</p></div>
       <div class="stat reveal"><div class="big grad">~3 MB</div><p>download. Native SwiftUI, no bundled browser.</p></div>
       <div class="stat reveal"><div class="big grad">No AI</div><p>inside the app. It sends HTTP requests. That's the job.</p></div>
     </div>
@@ -513,8 +531,9 @@ footer a:hover { color: var(--text); }
       <details><summary>Is it really free?</summary><p>Yes. Courier is open source under the MIT license. No paid tier, no trial, no account.</p></details>
       <details><summary>Will macOS let me open it?</summary><p>Yes. Releases are signed with a Developer ID and notarized by Apple, so it opens like any app from the App Store. Download the DMG, drag Courier to Applications, done.</p></details>
       <details><summary>Which Macs does it run on?</summary><p>Any Mac with macOS 26 or later — it's a universal app for both Apple silicon and Intel.</p></details>
-      <details><summary>Can I move over from Postman?</summary><p>Export your collection from Postman (v2.0 or v2.1) and use File › Import Collections… in Courier. Folders, auth, bodies and disabled params carry over; <code>{{variables}}</code> are kept as text.</p></details>
-      <details><summary>Where is my data stored?</summary><p>Only on your Mac, encrypted with AES-GCM: tabs, history, collections and cookies. The key lives in your Keychain. Exports leave secret values out unless you explicitly tick “Include secret values”.</p></details>
+      <details><summary>Can I move over from Postman?</summary><p>Export your collection from Postman (v2.0 or v2.1) and use File › Import Collections… in Courier. Folders, auth, bodies and disabled params carry over, and the collection's variables become an environment, so <code>{{baseUrl}}</code> keeps working.</p></details>
+      <details><summary>Where is my data stored?</summary><p>Only on your Mac, encrypted with AES-GCM: tabs, history, collections, cookies and environments. The key lives in your Keychain. Exports leave secret values out unless you explicitly tick “Include secret values”.</p></details>
+      <details><summary>How do I get updates?</summary><p>Courier checks GitHub for a new release once a day and shows a banner when one is out, with a link to download it. That check is the only request it makes on its own, and you can turn it off in Settings.</p></details>
       <details><summary>Something's missing. Can I ask for it?</summary><p>Please do — <a href="https://github.com/ja1984/courier/issues">open an issue</a> or send a pull request.</p></details>
     </div>
   </div>
