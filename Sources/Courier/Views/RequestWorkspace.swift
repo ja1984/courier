@@ -2,7 +2,7 @@ import CourierCore
 import SwiftUI
 
 private enum RequestSection: String, CaseIterable, Identifiable {
-    case params, headers, cookies, body
+    case params, auth, headers, cookies, body
     var id: String { rawValue }
 }
 
@@ -33,6 +33,15 @@ struct RequestWorkspace: View {
         VSplitView {
             VStack(alignment: .leading, spacing: 10) {
                 URLBar(tab: tab, store: store)
+                let undefined = tab.spec.undefinedVariables(in: store.environments.activeValues)
+                if !undefined.isEmpty {
+                    UndefinedVariablesNotice(
+                        names: undefined,
+                        environmentName: store.environments.active?.name,
+                        onManage: { store.isManagingEnvironments = true }
+                    )
+                    .padding(.leading, 14)
+                }
                 TabSwitcher(
                     selection: $section,
                     items: RequestSection.allCases.map { TabSwitcher.Item(value: $0, title: label(for: $0)) }
@@ -51,6 +60,8 @@ struct RequestWorkspace: View {
                             masksSecrets: true,
                             suggestions: headerSuggestions
                         )
+                    case .auth:
+                        AuthEditor(spec: $tab.spec)
                     case .cookies:
                         CookiesEditor(tab: tab, store: store)
                     case .body:
@@ -58,6 +69,8 @@ struct RequestWorkspace: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .environment(\.requestVariables, RequestVariables(library: store.environments))
+                .environment(\.addVariable, AddVariableAction { store.addVariable(named: $0) })
             }
             .padding(14)
             .frame(minHeight: 200, idealHeight: 300)
@@ -75,6 +88,8 @@ struct RequestWorkspace: View {
         case .params:
             let count = tab.spec.params.filter { $0.isEnabled && !$0.key.isEmpty }.count
             return count > 0 ? "Params (\(count))" : "Params"
+        case .auth:
+            return tab.spec.auth.kind == .none ? "Auth" : "Auth · \(tab.spec.auth.kind.shortTitle)"
         case .headers:
             let count = tab.spec.enabledHeaders.count
             return count > 0 ? "Headers (\(count))" : "Headers"
@@ -90,7 +105,7 @@ struct RequestWorkspace: View {
 private struct URLBar: View {
     @Bindable var tab: RequestTab
     let store: AppStore
-    @FocusState private var isURLFocused: Bool
+    @State private var isURLFocused = false
     @State private var didCopy = false
 
     private var isURLEmpty: Bool { tab.spec.url.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -120,16 +135,17 @@ private struct URLBar: View {
                     .frame(height: 18)
                     .padding(.horizontal, 10)
 
-                TextField(
-                    "Enter a URL or paste a cURL command",
-                    text: Binding(get: { tab.spec.url }, set: { tab.updateURL($0) })
+                VariableURLField(
+                    text: Binding(get: { tab.spec.url }, set: { tab.updateURL($0) }),
+                    isFocused: $isURLFocused,
+                    placeholder: "Enter a URL or paste a cURL command",
+                    values: store.environments.activeValues,
+                    environmentName: store.environments.active?.name,
+                    completionNames: store.environments.completionNames,
+                    focusOnAppear: tab.spec.url.isEmpty,
+                    onSubmit: { store.send(tab) }
                 )
-                .textFieldStyle(.plain)
-                .font(.system(size: 13, design: .monospaced))
-                .focused($isURLFocused)
-                // The whole bar draws the focus ring; without this the field adds a second one.
-                .focusEffectDisabled()
-                .onSubmit { store.send(tab) }
+                .frame(height: VariableURLField.height)
                 .padding(.trailing, 10)
             }
             .padding(.vertical, 8)
@@ -163,18 +179,25 @@ private struct URLBar: View {
                 .tooltip(isURLEmpty ? "Enter a URL to send" : "Send request (⌘↩)")
             }
 
-            Button {
-                store.copyAsCurl(tab.spec)
-                didCopy = true
+            // Click copies cURL; the arrow offers the other languages.
+            Menu {
+                ForEach(SnippetLanguage.allCases) { language in
+                    Button("Copy as \(language.title)") { copy(as: language) }
+                }
             } label: {
                 Image(systemName: didCopy ? "checkmark" : "terminal")
                     .contentTransition(.symbolEffect(.replace))
                     .frame(width: 20)
+            } primaryAction: {
+                copy(as: .curl)
             }
+            .menuIndicator(.visible)
             .controlSize(.large)
+            .fixedSize()
             .disabled(isURLEmpty)
-            .tooltip(didCopy ? "Copied as cURL ✓" : "Copy as cURL (⇧⌘C)")
-            .accessibilityLabel(didCopy ? "Copied as cURL" : "Copy as cURL")
+            .tooltip(didCopy ? "Copied ✓" : "Copy as cURL (⇧⌘C)")
+            .accessibilityLabel(didCopy ? "Copied" : "Copy as cURL")
+            .accessibilityHint("Open the menu to copy as JavaScript, Python or Swift")
             // Reverts the checkmark; cancelled automatically if the view goes away.
             .task(id: didCopy) {
                 guard didCopy else { return }
@@ -182,8 +205,10 @@ private struct URLBar: View {
                 didCopy = false
             }
         }
-        .onAppear {
-            if tab.spec.url.isEmpty { isURLFocused = true }
-        }
+    }
+
+    private func copy(as language: SnippetLanguage) {
+        store.copy(tab.spec, as: language)
+        didCopy = true
     }
 }

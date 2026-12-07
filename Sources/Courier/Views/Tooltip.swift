@@ -62,14 +62,18 @@ private struct TooltipAnchorView: NSViewRepresentable {
     }
 }
 
-/// One borderless, click-through panel shared by all tooltips.
-private final class TooltipPanel {
+/// One borderless, click-through panel shared by all tooltips. AppKit views can use it directly
+/// for parts of themselves, like the variables in the URL field.
+final class TooltipPanel {
     static let shared = TooltipPanel()
 
     private let panel: NSPanel
     private let host = NSHostingView(rootView: TooltipBubble(text: ""))
-    private weak var owner: TooltipAnchor?
+    private weak var owner: AnyObject?
     private var hiddenAt = Date.distantPast
+    /// A menu is open. Opening one doesn't end the hover, so without this the bubble (which sits at
+    /// menu level) would stay on top of the menu's first items.
+    private var isMenuTracking = false
 
     /// Like macOS: once a tooltip has been showing, moving to the next control shows its tooltip at once.
     var delay: Duration {
@@ -92,15 +96,34 @@ private final class TooltipPanel {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.hideNow() }
         }
+        NotificationCenter.default.addObserver(
+            forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.isMenuTracking = true
+                self?.hideNow()
+            }
+        }
+        NotificationCenter.default.addObserver(
+            forName: NSMenu.didEndTrackingNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.isMenuTracking = false }
+        }
     }
 
-    func show(_ text: String, for anchor: TooltipAnchor) {
-        guard let view = anchor.view, let window = view.window, window.isVisible else { return }
-        owner = anchor
+    fileprivate func show(_ text: String, for anchor: TooltipAnchor) {
+        guard let view = anchor.view else { return }
+        show(text, below: view.bounds, in: view, owner: anchor)
+    }
+
+    /// Shows `text` centered under `rect` (in `view`'s coordinates), or above it near the bottom of the screen.
+    func show(_ text: String, below rect: NSRect, in view: NSView, owner newOwner: AnyObject) {
+        guard !isMenuTracking, let window = view.window, window.isVisible else { return }
+        owner = newOwner
         host.rootView = TooltipBubble(text: text)
         panel.appearance = window.effectiveAppearance
         let size = host.fittingSize
-        let rect = window.convertToScreen(view.convert(view.bounds, to: nil))
+        let rect = window.convertToScreen(view.convert(rect, to: nil))
         let screen = (window.screen ?? NSScreen.main)?.visibleFrame ?? .infinite
 
         // Centered below the control, or above it when there's no room below.
@@ -119,7 +142,7 @@ private final class TooltipPanel {
         }
     }
 
-    func hide(owner anchor: TooltipAnchor) {
+    func hide(owner anchor: AnyObject) {
         guard owner === anchor else { return }
         hideNow()
     }

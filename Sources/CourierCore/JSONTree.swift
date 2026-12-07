@@ -82,6 +82,33 @@ public struct JSONTree: Sendable {
         return node.isContainer ? (JSONFormatter.prettyPrinted(slice) ?? slice) : slice
     }
 
+    /// JSONPath to the node, like `$.data.users[3].email`. Keys that aren't plain identifiers
+    /// use bracket notation: `$['content-type']`.
+    public func path(of node: JSONNode) -> String {
+        var path = "$"
+        var current = root
+        for id in ancestors(of: node.id).dropFirst() + [node.id] where id != root.id {
+            guard let index = current.children.firstIndex(where: { $0.id == id }) else { break }
+            let child = current.children[index]
+            if current.kind == .array {
+                path += "[\(index)]"
+            } else {
+                path += Self.pathComponent(forKey: child.rawKey ?? "")
+            }
+            current = child
+        }
+        return path
+    }
+
+    private static func pathComponent(forKey rawKey: String) -> String {
+        let key = (try? JSONDecoder().decode(String.self, from: Data(rawKey.utf8))) ?? rawKey
+        let isIdentifier = key.first.map { $0 == "_" || $0 == "$" || ($0.isASCII && $0.isLetter) } ?? false
+            && key.allSatisfy { $0 == "_" || $0 == "$" || ($0.isASCII && ($0.isLetter || $0.isNumber)) }
+        if isIdentifier { return "." + key }
+        let escaped = key.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "'", with: "\\'")
+        return "['\(escaped)']"
+    }
+
     /// Ids to collapse so that only `depth` levels are open.
     public func collapsibleIDs(atOrBelowDepth depth: Int) -> Set<Int> {
         var ids = Set<Int>()

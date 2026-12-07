@@ -2,6 +2,7 @@ import Foundation
 
 public enum CurlExporter {
     public static func command(for spec: RequestSpec) -> String {
+        let spec = spec.applyingAuth()
         var first = "curl"
         // With a body curl defaults to POST, so a GET-with-body still needs an explicit -X.
         if spec.method != .get || spec.encodedBody != nil {

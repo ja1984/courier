@@ -106,6 +106,47 @@ struct KeyValueEditor: View {
     }
 }
 
+/// One autocomplete row in a table cell: a header name or value, or a `{{variable}}` with its value.
+private struct CellSuggestion: Identifiable, Hashable {
+    let label: String
+    var detail = ""
+    /// The cell's whole text once this is picked.
+    let completion: String
+    /// "Add Variable…": shown last, and picking it runs an action.
+    var isAction = false
+    var id: String { completion }
+
+    /// Suggestions can only put text in the field, so "Add Variable…" puts its text followed by
+    /// this invisible character, which the row spots, removes, and takes as the click.
+    static let actionMarker: Character = "\u{2063}"
+
+    init(label: String, detail: String, completion: String, isAction: Bool = false) {
+        self.label = label
+        self.detail = detail
+        self.completion = completion
+        self.isAction = isAction
+    }
+
+    init(plain text: String) {
+        self.init(label: text, detail: "", completion: text)
+    }
+
+    var row: some View {
+        HStack {
+            if isAction {
+                Label(label, systemImage: "plus")
+            } else {
+                Text(label)
+            }
+            if !detail.isEmpty {
+                Spacer()
+                Text(detail).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+        .textInputCompletion(completion)
+    }
+}
+
 private struct KeyValueRow: View {
     @Binding var item: KeyValue
     let isPlaceholder: Bool
@@ -120,20 +161,69 @@ private struct KeyValueRow: View {
     @FocusState private var valueIsFocused: Bool
     @FocusState private var keyIsFocused: Bool
     @AppStorage(SettingsKey.maskSensitiveHeaders) private var maskSetting = true
+    @Environment(\.requestVariables) private var variables
+    @Environment(\.addVariable) private var addVariable
 
+    /// A value that uses a variable isn't masked: the secret lives in the environment, and
+    /// `{{authToken}}` is more useful to see than dots.
     private var isMasked: Bool {
         masksSecrets && maskSetting && !isHoveringValue && !valueIsFocused
             && !item.value.isEmpty && (masksAllValues || SensitiveHeaders.isSensitive(item.key))
+            && !(variables != nil && !Variables.names(in: item.value).isEmpty)
     }
 
-    private var keySuggestions: [String] {
-        guard keyIsFocused, let suggestions else { return [] }
-        return suggestions.names(matching: item.key, excluding: usedKeys)
+    private var keySuggestions: [CellSuggestion] {
+        guard keyIsFocused else { return [] }
+        if let variable = variableSuggestions(for: item.key) { return variable }
+        guard let suggestions else { return [] }
+        return suggestions.names(matching: item.key, excluding: usedKeys).map(CellSuggestion.init(plain:))
     }
 
-    private var valueSuggestions: [String] {
-        guard valueIsFocused, let suggestions else { return [] }
-        return suggestions.values(for: item.key, matching: item.value)
+    private var valueSuggestions: [CellSuggestion] {
+        guard valueIsFocused else { return [] }
+        if let variable = variableSuggestions(for: item.value) { return variable }
+        guard let suggestions else { return [] }
+        return suggestions.values(for: item.key, matching: item.value).map(CellSuggestion.init(plain:))
+    }
+
+    /// While a `{{` at the end is open: the environment's variables, each with its value, then
+    /// "Add Variable…". nil otherwise, so the header suggestions show instead.
+    private func variableSuggestions(for text: String) -> [CellSuggestion]? {
+        guard let variables, let partial = Variables.partialName(atEndOf: text) else { return nil }
+        var suggestions = Variables.completions(for: text, names: variables.names).map { completion in
+            let value = variables.values[completion.name]
+            let detail: String = switch value {
+            case nil: variables.environmentName == nil ? "" : "not defined"
+            case let value?: value.isEmpty ? "empty" : String(value.prefix(40))
+            }
+            return CellSuggestion(label: completion.name, detail: detail, completion: completion.text)
+        }
+        if addVariable != nil, !variables.names.contains(partial.prefix) {
+            // With a name typed, picking it also closes the braces around that name.
+            let finished = partial.prefix.isEmpty ? text : "\(text[..<partial.start])\(partial.prefix)}}"
+            suggestions.append(CellSuggestion(
+                label: partial.prefix.isEmpty ? "Add Variable…" : "Add “\(partial.prefix)”…",
+                detail: variables.environmentName ?? "",
+                completion: finished + String(CellSuggestion.actionMarker),
+                isAction: true
+            ))
+        }
+        return suggestions
+    }
+
+    /// Runs "Add Variable…" when its marker shows up in the cell's text (see `CellSuggestion.actionMarker`).
+    private func handleAddVariable(in text: Binding<String>) {
+        guard text.wrappedValue.contains(CellSuggestion.actionMarker) else { return }
+        let cleaned = text.wrappedValue.filter { $0 != CellSuggestion.actionMarker }
+        text.wrappedValue = cleaned
+        // The name just closed at the end, if one was typed.
+        let name = Variables.occurrences(in: cleaned).last.flatMap { $0.range.upperBound == cleaned.endIndex ? $0.name : nil }
+        addVariable?(name ?? "")
+    }
+
+    /// "Add Variable…" last. No separator: the suggestion list draws a `Divider` as a stray line.
+    private func suggestionList(_ suggestions: [CellSuggestion]) -> some View {
+        ForEach(suggestions.filter { !$0.isAction } + suggestions.filter(\.isAction)) { $0.row }
     }
 
     var body: some View {
@@ -151,12 +241,16 @@ private struct KeyValueRow: View {
             key: TextField("Key", text: $item.key)
                 .textFieldStyle(.plain)
                 .focused($keyIsFocused)
-                .textInputSuggestions(keySuggestions, id: \.self) { Text($0).textInputCompletion($0) }
+                .textInputSuggestions { suggestionList(keySuggestions) }
+                .onChange(of: item.key) { handleAddVariable(in: $item.key) }
+                .highlightsVariables(in: item.key, isEditing: keyIsFocused)
                 .opacity(item.isEnabled || isPlaceholder ? 1 : 0.45),
             value: TextField("Value", text: $item.value)
                 .textFieldStyle(.plain)
                 .focused($valueIsFocused)
-                .textInputSuggestions(valueSuggestions, id: \.self) { Text($0).textInputCompletion($0) }
+                .textInputSuggestions { suggestionList(valueSuggestions) }
+                .onChange(of: item.value) { handleAddVariable(in: $item.value) }
+                .highlightsVariables(in: item.value, isEditing: valueIsFocused)
                 // The field stays in place (keeping layout and focus); the mask just covers it.
                 .opacity(isMasked ? 0 : 1)
                 .overlay(alignment: .leading) {

@@ -46,6 +46,7 @@ struct JSONTreeView: View {
                                 : matchSet.contains(line.node.id) ? .match : .none,
                             onToggle: { toggle(line.node.id) },
                             copy: { copy(tree.text(of: line.node)) },
+                            copyPath: { copy(tree.path(of: line.node)) },
                             setDescendants: { expanded in setDescendants(of: line.node, expanded: expanded) }
                         )
                     }
@@ -103,6 +104,7 @@ private struct JSONLineRow: View {
     let searchState: SearchState
     let onToggle: () -> Void
     let copy: () -> Void
+    let copyPath: () -> Void
     let setDescendants: (Bool) -> Void
     @State private var isHovering = false
 
@@ -141,6 +143,7 @@ private struct JSONLineRow: View {
             Divider()
             if line.kind != .close {
                 Button(line.node.isContainer ? "Copy \(line.node.kind == .object ? "Object" : "Array")" : "Copy Value", action: copy)
+                Button("Copy Path", action: copyPath)
             }
             if line.node.isContainer, !line.node.children.isEmpty {
                 Divider()

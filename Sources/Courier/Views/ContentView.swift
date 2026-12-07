@@ -44,6 +44,11 @@ struct ContentView: View {
             .background(Theme.content)
             .navigationTitle("Courier")
             .navigationSubtitle(windowSubtitle)
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    EnvironmentMenu(store: store)
+                }
+            }
         }
         .alert(
             store.alert?.title ?? "",
@@ -56,6 +61,9 @@ struct ContentView: View {
         }
         // Cancelled when the window closes.
         .task { await store.updates.runAutomaticChecks() }
+        .sheet(isPresented: $store.isManagingEnvironments) {
+            ManageEnvironmentsSheet(store: store)
+        }
         .sheet(item: $store.saveRequestTarget) { target in
             if let tab = store.tabs.first(where: { $0.id == target.tabID }) {
                 SaveRequestSheet(store: store, tab: tab)
@@ -113,6 +121,37 @@ struct TabBar: View {
                     .padding(.horizontal, 8)
                     .padding(.vertical, 6)
                 }
+                // A scroll view whose edge touches the safe area extends under the (open) sidebar and
+                // takes it as a content inset, and SwiftUI then cuts its scroll range short by that
+                // inset: the last tabs couldn't be reached. Keeping the edge 1pt off stops the extension.
+                .padding(.leading, 1)
+                .scrollPosition($scrollPosition)
+                .onScrollGeometryChange(for: TabScroll.self) { geometry in
+                    // The window's content runs under the sidebar, which gives the strip a leading
+                    // inset: its offset goes from -inset (first tab at the edge) to -inset + overflow.
+                    let minOffset = -geometry.contentInsets.leading
+                    return TabScroll(
+                        offset: geometry.contentOffset.x,
+                        minOffset: minOffset,
+                        maxOffset: minOffset + max(0, geometry.contentSize.width - geometry.containerSize.width),
+                        width: geometry.containerSize.width
+                    )
+                } action: { _, scroll in
+                    hoverTracker.scroll = scroll
+                    // Only re-render for the arrows when their state actually changes, not on every scrolled point.
+                    let newArrows = TabArrows(scroll)
+                    if newArrows != arrows { arrows = newArrows }
+                }
+                .onHover { hoverTracker.isOverTabs = $0 }
+                // Floating over the edges, only toward where there's more to see. Inline arrows
+                // would change the strip's width as they come and go and shift every tab.
+                .overlay(alignment: .leading) {
+                    if arrows.canScrollLeft { scrollArrow(.left).transition(.opacity) }
+                }
+                .overlay(alignment: .trailing) {
+                    if arrows.canScrollRight { scrollArrow(.right).transition(.opacity) }
+                }
+                .animation(.easeOut(duration: 0.15), value: arrows)
                 .onChange(of: store.selectedTabID) { _, id in
                     withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(id) }
                 }
@@ -139,11 +178,84 @@ struct TabBar: View {
             store.closeTab(id)
             return nil
         }
+        // A horizontal scroll view only follows sideways swipes and Shift-scroll, so with a mouse
+        // wheel the tabs couldn't be scrolled at all. Over the tabs, vertical scrolling moves them sideways.
+        .onLocalEvent(matching: .scrollWheel) { event in
+            let scroll = hoverTracker.scroll
+            guard hoverTracker.isOverTabs, scroll.maxOffset > scroll.minOffset,
+                  abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX)
+            else { return event }
+            // Wheels report lines, trackpads points.
+            let delta = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 24
+            let target = min(max(scroll.offset - delta, scroll.minOffset), scroll.maxOffset)
+            // Recorded right away so fast wheel ticks build on each other before the view catches up.
+            hoverTracker.scroll.offset = target
+            scrollPosition.scrollTo(x: target)
+            return nil
+        }
     }
 
-    /// The tab under the pointer. A reference type so the event monitor always reads the current value.
+    private struct TabScroll: Equatable {
+        var offset: CGFloat = 0
+        var minOffset: CGFloat = 0
+        var maxOffset: CGFloat = 0
+        var width: CGFloat = 0
+    }
+
+    /// Which way the tabs can still scroll.
+    private struct TabArrows: Equatable {
+        var canScrollLeft = false
+        var canScrollRight = false
+
+        init() {}
+
+        init(_ scroll: TabScroll) {
+            canScrollLeft = scroll.offset > scroll.minOffset + 0.5
+            canScrollRight = scroll.offset < scroll.maxOffset - 0.5
+        }
+    }
+
+    @State private var arrows = TabArrows()
+
+    private enum ArrowDirection { case left, right }
+
+    /// Scrolls by most of the visible width, keeping a sliver of the previous tabs in view.
+    private func scrollArrow(_ direction: ArrowDirection) -> some View {
+        Button {
+            let scroll = hoverTracker.scroll
+            let step = max(scroll.width * 0.8, 120)
+            let target = min(max(scroll.offset + (direction == .left ? -step : step), scroll.minOffset), scroll.maxOffset)
+            hoverTracker.scroll.offset = target
+            withAnimation(.easeOut(duration: 0.2)) { scrollPosition.scrollTo(x: target) }
+        } label: {
+            Image(systemName: direction == .left ? "chevron.left" : "chevron.right")
+                .font(.system(size: 11, weight: .semibold))
+                .frame(width: 22, height: 28)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        // Solid under the button, fading toward the tabs so the cut-off tab reads as "more this way".
+        .padding(direction == .left ? .trailing : .leading, 18)
+        .background(
+            LinearGradient(
+                stops: [.init(color: Theme.content, location: 0.55), .init(color: Theme.content.opacity(0), location: 1)],
+                startPoint: direction == .left ? .leading : .trailing,
+                endPoint: direction == .left ? .trailing : .leading
+            )
+            .allowsHitTesting(false)
+        )
+        .tooltip(direction == .left ? "Scroll tabs left" : "Scroll tabs right")
+        .accessibilityLabel(direction == .left ? "Scroll tabs left" : "Scroll tabs right")
+    }
+
+    @State private var scrollPosition = ScrollPosition()
+
+    /// The tab under the pointer, and the tab strip's hover and scroll state.
+    /// A reference type so the event monitors always read the current values.
     private final class HoverTracker {
         var tabID: UUID?
+        var isOverTabs = false
+        var scroll = TabScroll()
     }
 
     @State private var hoverTracker = HoverTracker()
